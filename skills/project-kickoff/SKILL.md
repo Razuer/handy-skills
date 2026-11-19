@@ -1,109 +1,134 @@
 ---
 name: project-kickoff
 description: >-
-  Greenfield project kickoff and new repository setup. Use when starting a new
-  project or app from scratch, initializing git or .gitignore, creating or
-  maintaining AGENTS.md as shared project memory, establishing agent conventions,
-  validation commands, documentation habits, commit checkpoint policy, or
-  delegating subagents during a project kickoff.
+  Start a new project or repository the user's way: research first, a layered architecture
+  enforced by the build, AGENTS.md with .agents/instructions and project skills, a single check
+  script mirroring CI, git hooks with DCO sign-off, checkpoint commits, slim tests, short docs, rozi
+  for terminal work, and fixes upstream in tui-lipan or rozi instead of local workarounds. Use when
+  starting any new project, app or repo from scratch, preparing a repo before implementation,
+  setting up AGENTS.md, agent instructions or project skills, or when asked how the user's projects
+  are organized. Ships copy-ready templates for Rust and tui-lipan projects.
 ---
 
-# Project Kickoff
+# Project kickoff
 
-Use this skill to start new projects cleanly and make future agent work easier.
-The goal is a repo with clear memory, repeatable validation, intentional docs,
-and safe checkpoint habits.
+Set a project up so every agent follows the same rules from the first commit. The worked example
+is `~/Projects/t3-tui` (fresh); `~/Projects/rozi` is the mature version of the same layout. When
+this skill and a project's own `AGENTS.md` disagree, the project wins.
 
-If the project already has local instructions, follow them first.
+## The user's rules
 
-## Kickoff Workflow
+These go into every project's `AGENTS.md` under "How we work" (the template has them verbatim):
 
-1. Inspect the directory and existing files before creating structure.
-2. If no repo exists, initialize git only when the user asked for a new project or clearly delegated end-to-end setup.
-3. Add a project-appropriate `.gitignore` before generating build artifacts.
-4. Create or update `AGENTS.md` early so every agent sees the same rules.
-5. Establish the first validation commands and record them in `AGENTS.md`.
-6. Add minimal project docs that explain how to run, test, and develop the app.
-7. Plan work in small checkpoints; implement, verify, document, then move to the next checkpoint.
-8. Commit checkpoints only when the user explicitly asked you to commit or the session instructions permit commits.
+1. **No MVPs.** Build the finished thing, pick the best design, never cut a corner for size. With
+   agents, large work is cheap: do not quote human-scale estimates or shrink scope for effort.
+2. **Breaking changes are welcome.** No backward compatibility, aliases or shims. Chase perfection.
+3. **Fix what you touch.** Related improvements happen now, in their own commit.
+4. **Fix upstream.** A gap or bug in tui-lipan or rozi is fixed there, never worked around locally.
+5. **No duplicated UI code.** Apps compose a `ui` kit of configured tui-lipan widgets.
+6. **Commit every checkpoint**, signed off, conventional, green.
+7. **Show visual changes.** Capture with rozi and attach to the PR or hand-off.
+8. **rozi drives terminals**: manual tests, visual checks, recordings. Never tmux.
+9. **Slim tests.** Only real app logic, never what tui-lipan already tests.
+10. **Short docs.** Simple, modern, maintainable, nothing obvious.
+11. **Maintain agent docs.** Concise `AGENTS.md` plus `.agents/instructions/`. Project skills hold
+    reusable know-how and are updated whenever something new is learned.
 
-## AGENTS.md Project Memory
+PRs come later. Early on, work lands on `main` in checkpoint commits.
 
-Treat `AGENTS.md` as shared memory for humans and agents. Keep it concise and
-current, not as a long diary.
+## Workflow
 
-Include:
+1. **Research before structure.** Read the upstream code and docs the project builds on (clone into
+   a scratch dir). Verify each fact you will rely on: run the CLI's `--help`, read the source. Note
+   what stays unverified. The findings seed the project's domain skill.
+2. **Design the architecture.** Choose layers by responsibility and make the build enforce them
+   (one crate per layer, with dependencies pointing one way). Write it down in
+   `.agents/instructions/architecture.md` as rules: who owns what, the data flow, state rules.
+3. **Create the repo.**
+   - `git init -b main`, then `git config core.hooksPath .githooks`.
+   - Use the identity of the sibling projects (`git -C ../rozi log -1 --format='%an <%ae>'`).
+     For tui-lipan ecosystem repos it is `adam@tui-lipan.dev`, not the global email.
+   - Never invent a remote or repository URL.
+4. **Copy and fill templates** from `templates/` (layout below). Replace every `<placeholder>`,
+   delete rules that do not apply, and verify every command and flag you write down.
+5. **Write project-specific files**: `architecture.md`, `ui.md` (the `ui` kit, theme tokens, the
+   action and keymap model), domain instructions, and `dev/roadmap.md` (milestones ordered by
+   dependency, open decisions, risks; no MVP phase).
+6. **Write project skills**:
+   - The capture skill (`templates/skills/capture-SKILL.md`).
+   - A domain skill: the upstream contract, a source map, verified facts with unverified ones
+     marked, and working scripts. Test every script before committing it.
+7. **Sync framework skills.** Run `scripts/sync-tui-lipan-skills` (copies `tui-lipan-app-builder`
+   and `tui-lipan-visual` from `../tui-lipan` and stamps their hashes). Then link Claude to the
+   skills: `ln -s ../.agents/skills .claude/skills`.
+8. **Gate.** Build, then run `scripts/check` until it is green.
+9. **Commit in checkpoints**, staging explicit paths:
+   - `build: set up the workspace and crate boundaries`
+   - `ci: add hooks, check scripts and CI`
+   - `docs: add the agent guide, instructions, skills and roadmap`
+10. **Report open decisions** (name, license, policies) instead of blocking on them. Pick a
+    sensible default and record it in the roadmap.
 
-- Mission and current product goal.
-- Architecture decisions that future agents must preserve.
-- Required commands for formatting, building, linting, testing, and running.
-- Commit message convention if commits will be used.
-- Important file map and ownership boundaries.
-- Known pitfalls, temporary constraints, and non-obvious user preferences.
-- Rule to update `AGENTS.md` when a durable project convention changes.
+## Layout
 
-Avoid:
-
-- Raw chat transcripts.
-- Short-lived todos that belong in a task list.
-- Repeating information already better maintained in README, generated docs, or package manifests.
-
-## Delegating Subagents
-
-When launching subagents, include the project rules they need instead of assuming
-they will discover them.
-
-Tell subagents:
-
-- Which local docs and `AGENTS.md` sections to read first.
-- Which files they may modify and which work is out of scope.
-- Which validation command proves their slice is done.
-- Whether they are allowed to write code or must stay read-only.
-- How their result should be summarized for integration.
-
-## Git And Checkpoints
-
-Use git history as project memory when commits are permitted.
-
-- Choose one commit message style early, usually Conventional Commits.
-- Group commits by coherent checkpoints: scaffold, core model, UI shell, persistence, tests, docs.
-- Inspect status and diff before committing.
-- Do not commit generated junk, secrets, local caches, or unrelated user changes.
-- If commits are not permitted, still keep changes grouped mentally and report checkpoint boundaries in the final summary.
-
-## Documentation And Verification
-
-Write docs while the project shape is being decided, not only at the end.
-
-- README should tell a new contributor how to install, run, test, and understand the project.
-- Keep app/user docs in sync with user-visible behavior.
-- Prefer real tests for behavior that agents might misunderstand later.
-- Record exact validation commands in `AGENTS.md` and run the smallest relevant command before broad checks.
-- When a tool, framework, or domain-specific workflow is used, load the relevant specialized skill or official docs rather than guessing.
-
-## Minimal AGENTS.md Template
-
-```markdown
-# AGENTS.md
-
-## Mission
-- What this project is and what quality bar it targets.
-
-## Commands
-- Format: `<command>`
-- Build/check: `<command>`
-- Test: `<command>`
-- Run: `<command>`
-
-## Workflow Rules
-- Read this file before making changes.
-- Update this file when durable project conventions change.
-- Keep docs and tests aligned with user-visible behavior.
-
-## Commit Convention
-- Use Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
-- Commit only when explicitly requested or permitted.
-
-## Project Notes
-- Important architecture decisions, pitfalls, and file map.
 ```
+AGENTS.md                      how we work, always-rules, checks, routing tables
+README.md                      short: what it is, build, contributing, license
+.agents/instructions/          one file per area, rules only
+  architecture.md ui.md testing.md documentation.md framework.md git.md agent-docs.md
+.agents/skills/                project skills + synced tui-lipan-* skills and their stamp
+.claude/skills -> ../.agents/skills
+.githooks/                     prepare-commit-msg (DCO), pre-commit (lockfile sources)
+.github/                       workflows/ci.yml, workflows/dco.yml, PULL_REQUEST_TEMPLATE.md
+scripts/                       check, fmt, sync-tui-lipan-skills
+dev/roadmap.md                 milestones, open decisions, risks
+crates/<layer>/                one crate per layer (Rust)
+Cargo.toml clippy.toml deny.toml .gitignore .gitattributes
+```
+
+| Template | Becomes |
+| --- | --- |
+| `templates/AGENTS.md` | `AGENTS.md` |
+| `templates/instructions/*.md` | `.agents/instructions/` (add `architecture.md`, `ui.md` per project) |
+| `templates/skills/capture-SKILL.md` | `.agents/skills/<project>-capture/SKILL.md` |
+| `templates/scripts/*` | `scripts/` (keep executable) |
+| `templates/githooks/*` | `.githooks/` (set `<crate-prefix>` in `pre-commit`) |
+| `templates/github/` | `.github/` |
+| `templates/rust/*` | repo root (`gitignore` becomes `.gitignore`) |
+
+## Not Rust or not tui-lipan
+
+Keep the rules, the layout and the agent docs. Then:
+
+- Rewrite `scripts/check`, `scripts/fmt` and CI for the toolchain.
+- Drop the lockfile-source hook, the skill sync script and the tui-lipan rules when they do not
+  apply.
+- Keep "fix upstream" for whatever the project builds on.
+
+## Writing agent docs
+
+- `AGENTS.md` stays short: how we work, always-rules, checks, routing tables. Area rules go to
+  `.agents/instructions/`. Procedures, source maps and gotchas go to skills.
+- Imperative rules, each said once, with links instead of repetition. No history, no dates, no
+  diary.
+- A skill's `description` names what it does and exactly when to load it.
+- Synced skills are never edited in the consuming repo.
+
+## Pitfalls
+
+- **Verify flags before documenting them.** The t3 CLI uses `--base-dir`; the dev runner's
+  `--home-dir` was wrong for it.
+- **Pin to stable releases** of fast-moving upstreams; nightlies are previews.
+- **`git diff --check` skips staged changes.** The check script also runs `--cached`.
+- **cargo-deny warns about allowlisted licenses that no crate uses yet.** The template sets
+  `unused-allowed-license = "allow"`.
+- **Never point probes or tests at live data** (for example `~/.t3`). Use a scratch dir and copy
+  data into it.
+- **Never document a tool that does not exist yet.** Add it to the skill when it lands.
+- **Delegating to subagents:** tell them which docs to read, what they may change, which check
+  proves done, and how to report.
+
+## After kickoff
+
+Save a project memory that points at the repo, and keep the skill current: when a kickoff teaches
+something new, update this skill and its templates.
