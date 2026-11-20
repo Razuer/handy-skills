@@ -11,7 +11,12 @@ Before committing:
 1. `scripts/check` passes.
 2. `git status --short` and `git diff --stat`: stage explicit paths only. Never sweep in unrelated
    files, scratch output or captures.
-3. Docs and skills that the change affects are updated in the same commit.
+3. The change meets the definition of done in `AGENTS.md`: user docs for anything users can see,
+   agent docs and skills, and roadmap status.
+
+The `commit-msg` hook warns when a `feat` or `fix` commit changes `crates/` without touching
+`README.md` or `docs/`. Treat the warning as a question: add the docs, or be sure users cannot see
+the change.
 
 ## Messages
 

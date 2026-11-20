@@ -15,10 +15,27 @@ the important ones.
 
 One fact lives in one place. Elsewhere, link to it.
 
+## When to write
+
+The rules below limit how much you write, never whether you write.
+
+- **Every user-visible feature ships with its docs in the same commit.** That covers new screens,
+  actions, keys, settings, CLI flags, and changed defaults. A feature without docs is not done.
+- No doc change is needed only for a polish, an internal change, or a fix that makes the app do
+  what the docs already say.
+
+| Area | Page |
+| --- | --- |
+| Install, quick start, overview | `README.md` |
+| <feature area> | `docs/<page>.md` |
+| Configuration, keys, CLI flags | `docs/configuration.md` |
+
+Add a row and a page when a new area does not fit, and link the page from `README.md`.
+
 ## How to write
 
-- **Start from nothing.** Behavior a user would expect, a polish or a fix that makes the app match
-  its docs needs no doc change. A small change is one edited sentence.
+- **Write the minimum.** A new feature gets the few sentences or table rows a user needs. A small
+  change is one edited sentence.
 - **Skip the obvious.** Do not explain that `Enter` confirms, what a clearly labeled setting does,
   or what a function's name already says.
 - **Current behavior only.** No history ("now", "no longer", "previously"), no migration notes.

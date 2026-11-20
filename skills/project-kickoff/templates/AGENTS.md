@@ -24,8 +24,20 @@
   Do not use tmux, screen or ad-hoc PTY scripts.
 - **Keep tests slim.** Test real app logic only, never what tui-lipan already tests. Rules:
   [testing.md](.agents/instructions/testing.md).
-- **Keep docs short.** Write what a reader needs and nothing obvious. Rules:
+- **Document every feature, briefly.** A change users can see or configure ships with its user docs
+  in the same commit. Keep them short and skip the obvious. Rules:
   [documentation.md](.agents/instructions/documentation.md).
+
+## Definition of done
+
+A change is done when all of these hold, in the same commit:
+
+1. It works end to end, and `scripts/check` passes.
+2. Tests cover the logic that earns them ([testing.md](.agents/instructions/testing.md)).
+3. **User docs** (`README.md`, `docs/`) describe any behavior, key, setting or flag users can see.
+4. Agent docs and skills reflect anything the next agent needs to know.
+5. Visible changes are captured with rozi.
+6. `dev/roadmap.md` shows the new status when a roadmap item is finished.
 
 ## Always
 
