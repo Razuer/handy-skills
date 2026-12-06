@@ -29,7 +29,8 @@ These go into every project's `AGENTS.md` under "How we work" (the template has 
 6. **Commit every checkpoint**, signed off, conventional, green.
 7. **Show visual changes.** Capture with rozi and attach to the PR or hand-off.
 8. **rozi drives terminals**: manual tests, visual checks, recordings. Never tmux.
-9. **Slim tests.** Only real app logic, never what tui-lipan already tests.
+9. **Cover meaningful test gaps.** Name a realistic production defect worth fixing before adding
+   a test. Use the existing coverage first. Adapt the testing template to the project's contracts.
 10. **Document every feature, briefly.** User docs ship with the feature in the same commit:
     simple, modern, maintainable, nothing obvious. Short means few words, never none.
 11. **Maintain agent docs.** Concise `AGENTS.md` plus `.agents/instructions/`. Project skills hold

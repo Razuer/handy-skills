@@ -1,37 +1,33 @@
 # Testing
 
-A small suite that catches real bugs beats a large one that restates the code. Fast tests keep CI
-and every edit loop fast.
-
 ## What earns a test
 
-Write a test only when you can name the bug it catches, and no existing test catches it. Adding no
-test is a valid outcome; say so in the hand-off.
+Name a realistic production defect we would fix promptly. Read the production path and existing
+assertions. Add a test only if it covers a meaningful gap. In the hand-off, say what covers the
+change or why it needs no new test.
 
-Test:
+Skip compiler-enforced guarantees, trivial delegation, mock behavior, and implausible inputs.
+Skip exact copy or cosmetic styling unless it carries a functional requirement. Keep framework
+behavior tests upstream and test app-specific composition, routing, and policy here.
 
-- <the project's decision-making logic: reducers, parsers, state machines, protocol edges>
-- <app logic that decides something: routing, gating, policies>
+## How to write it
 
-Do not test:
+- Use the lowest layer that exposes the failure through production code. Extend an existing
+  scenario first. Give each parameterized case a distinct failure to catch.
+- Name the expected behavior and the condition that matters. Assert the observable outcome using
+  an expectation independent of the implementation, such as a literal or a protocol fixture.
+- Prefer scrubbed production fixtures for external data. Put test doubles at external boundaries.
+  Use events or a controlled clock for ordering. Bound waits and report what failed.
+- Isolate tests from the developer's config, state, live data, and sessions.
+- For a new or strengthened regression test, confirm that it fails for the intended reason without
+  the fix when practical, then passes with the fix.
 
-- **tui-lipan behavior.** Widgets, layout, focus, rendering and input handling are tested upstream.
-  If the framework misbehaves, fix it there with a test there.
-- **Generated code, derives, constants, getters, plain wiring.**
-- **The implementation restated.** Expected values are literals, not the same formula.
-- **The same rule twice**, at two layers or with more inputs on one path.
-- **Looks.** Colors, spacing and wording are judged by looking: capture them with rozi.
+## Coverage to preserve
 
-Keep it proportional: extend an existing test before adding one, one regression test per bug fix,
-and delete tests in a file you touch when these rules rule them out.
+<Name this project's consequential contracts, such as state transitions, protocol compatibility,
+authentication and permissions, storage and migration, reconnect and recovery, platform behavior,
+and documented resource or performance limits.>
 
-## How
-
-- Test the lowest layer that shows the behavior.
-- Prefer recorded real-world fixtures (`tests/fixtures/`) over hand-built values for external
-  data.
-- No sleeps, no wall-clock timing, no retries. Await the event that marks the milestone.
-- No mocks of our own logic. A fake is allowed only at an external boundary (server, rozi CLI).
-- Isolation: tests never read or write the developer's config, state, live data, or a live rozi
-  session.
-- Before trusting a new fixture-driven test, break the assertion once and see it fail.
+Before removing or consolidating a test, identify the surviving assertion or explain why the
+defect no longer warrants a test. Check the original regression or CI history when the purpose is
+unclear. Review distinct production paths before collapsing cases with similar output.
