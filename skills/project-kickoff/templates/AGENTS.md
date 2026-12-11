@@ -15,7 +15,7 @@
   framework, or has a bug, change it there. Never write a local workaround. Rules:
   [framework.md](.agents/instructions/framework.md).
 - **Never duplicate UI code.** Screens compose the configured widgets in the app's `ui` kit; a
-  widget configuration used twice belongs there. Rules: [ui.md](.agents/instructions/ui.md).
+  widget configuration used twice belongs there.
 - **Commit every checkpoint.** A checkpoint is a coherent, green step. Rules:
   [git.md](.agents/instructions/git.md).
 - **Show visual changes.** Any change a user can see is captured with rozi and attached to the PR or
@@ -29,6 +29,25 @@
   in the same commit. Keep them short and skip the obvious. Rules:
   [documentation.md](.agents/instructions/documentation.md).
 
+These are defaults. When one fights the task, say so and ask before breaking it.
+
+## Ways to hurt yourself
+
+1. **Touching live data.** <The developer's real config, state, sessions or server.> Tests and
+   probes use isolated dirs; copy data in, never point at it.
+2. **Overwriting others' work.** Preserve changes you did not make; stage explicit paths only.
+3. **Concurrent builds.** <Toolchain and version.> Never run two build commands at once.
+4. <Project hazard, why it bites here, and the safe alternative.>
+
+## Hit every surface
+
+The most common defect is a change that works on the path you tested and nowhere else. Before
+calling work done, say which of these applied:
+
+- **Entry points.** <Keys, commands, menus, CLI flags, config.>
+- **<Platforms, modes or clients.>** <Where each lives.>
+- **Docs.** The user page for the area, per [documentation.md](.agents/instructions/documentation.md).
+
 ## Definition of done
 
 A change is done when all of these hold, in the same commit:
@@ -40,25 +59,21 @@ A change is done when all of these hold, in the same commit:
 5. Visible changes are captured with rozi.
 6. `dev/roadmap.md` shows the new status when a roadmap item is finished.
 
-## Always
-
-- <Toolchain and version.> Do not run build commands concurrently.
-- Preserve changes you did not make. Never discard or overwrite someone else's work.
-- Never touch the developer's live data, config or sessions; tests and probes use isolated dirs.
-- Follow the boundaries in [architecture.md](.agents/instructions/architecture.md).
-- <Two to five project-wide hazards. Nothing area-specific.>
+Report the checks you ran and their results, and name anything you could not verify.
 
 ## Checks
 
 `scripts/check` runs everything CI runs. Run it before every commit. While editing, use the
-narrowest command. Use `scripts/fmt` to format.
+narrowest command (`<one-test command>`). Use `scripts/fmt` to format.
 
 ## Read before editing
 
+Before editing a file, read every `AGENTS.md` between the repository root and that file: each
+crate's carries its invariants.
+
 | Work | Read |
 | --- | --- |
-| Boundaries, state, data flow | [architecture.md](.agents/instructions/architecture.md) |
-| Screens, widgets, theme, keys | [ui.md](.agents/instructions/ui.md) |
+| Layers, ownership, data flow and why | [dev/architecture.md](dev/architecture.md) |
 | Tests and fixtures | [testing.md](.agents/instructions/testing.md) |
 | Docs | [documentation.md](.agents/instructions/documentation.md) |
 | Framework changes, dependencies | [framework.md](.agents/instructions/framework.md) |
@@ -68,17 +83,14 @@ narrowest command. Use `scripts/fmt` to format.
 
 ## Skills
 
-Skills in `.agents/skills/` hold reusable know-how. Load the matching one before starting, and do
-not rediscover what a skill already records.
-
-| Skill | Use for |
+| When | Use |
 | --- | --- |
-| `<project>-capture` | Running the app in rozi, screenshots and recordings for PRs and hand-offs |
-| `tui-lipan-app-builder` | Components, state, messages, props, focus, async commands |
-| `tui-lipan-visual` | Headless renders and snapshot debugging |
-| `<domain skill>` | <Upstream contract, source map, procedures> |
+| Running the app, screenshots and recordings | `<project>-capture` |
+| Components, state, messages, props, focus, async commands | `tui-lipan-app-builder` |
+| Headless renders and snapshot debugging | `tui-lipan-visual` |
+| <Condition touching the upstream contract> | `<domain skill>` |
 
-**Skills are maintained like code.** When you learn something another agent would otherwise have
-to rediscover (a workflow, a gotcha, a source location, a command), add it to the skill it
-belongs to in the same commit. If a skill is wrong or stale, fix it. The `tui-lipan-*` skills are
-synced copies: improve them in `../tui-lipan`, then run `scripts/sync-tui-lipan-skills`.
+Without native skill support, read `.agents/skills/<skill>/SKILL.md`. When you learn something the
+next agent would otherwise rediscover, add it to the matching skill in the same commit. The
+`tui-lipan-*` skills are synced copies: improve them in `../tui-lipan`, then run
+`scripts/sync-tui-lipan-skills`.
