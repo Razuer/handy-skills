@@ -54,7 +54,8 @@ Aim for 50-100 lines, never over 200 (Claude Code warns past that). In this orde
 6. **Workflow routing**: a table of "when X, use skill Y", plus "without native skills, read
    `.agents/skills/<name>/SKILL.md`".
 7. **Scoped files**: "Before editing a file, read every `AGENTS.md` between the root and it."
-8. **Done means**: report real check results, name what was not verified.
+8. **Completion criteria** include the same-commit rule from [Maintain](#maintain) so it applies
+   even when this skill is absent. Ask agents to report check results and verification gaps.
 
 Hold every line to two questions: would an agent get this wrong in this repo without it, and could
 it learn it by reading code it would actually read? Keep a line only for yes, then no. Name the
@@ -128,7 +129,7 @@ Every rule moved from prose into a check stops depending on the model. Prefer, i
 
 - Never append "lessons learned" after each task. Find the narrowest scope, change it, delete
   what the change makes obsolete.
-- Update agent docs in the same commit as the change that made them stale.
+- Update stale instructions, skills and references in the same commit as the change that invalidates them.
 - Say each rule once and link to it elsewhere. No history, dates or diary.
 
 ## Audit an existing repository

@@ -48,6 +48,10 @@ Without native skill support, read `.agents/skills/<skill>/SKILL.md`.
 
 ## Done
 
+Check whether your change makes any agent instructions, project skills or their references
+inaccurate. Update affected guidance in the same commit. Remove obsolete rules and link to
+one canonical source for each rule.
+
 Report the checks you ran and their results, and name anything you could not verify. These rules
 are defaults: when one fights the task, say so and ask before breaking it.
 ````
