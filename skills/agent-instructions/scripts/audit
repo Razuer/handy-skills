@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Audit a repository's agent instructions: sizes, adapters, links, skills, routing, drift.
+
+Usage: audit [repo]   (default: current directory). Exit 1 when an error is found.
+"""
+
+import hashlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT_WARN, ROOT_MAX, NESTED_WARN, SKILL_WARN, SKILL_MAX = 100, 200, 60, 150, 500
+NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s#]+)(?:#[^)]*)?\)")
+# A backticked token counts as a path when it has a directory and ends in an extension or "/".
+CODE_PATH_RE = re.compile(r"`(?:\./)?([\w\-][\w.\-]*(?:/[\w.\-]+)+(?:\.\w{1,5}|/))`")
+SKIP_DIRS = {".git", "node_modules", "target", ".repos", "vendor", "dist", "build"}
+
+findings = {"ERROR": 0, "WARN": 0}
+
+
+def report(level, path, message):
+    findings[level] = findings.get(level, 0) + 1
+    print(f"{level:5} {path}: {message}")
+
+
+def tracked_files(repo):
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(repo), "ls-files", "-co", "--exclude-standard"],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        paths = [repo / line for line in out.splitlines()]
+    except (OSError, subprocess.CalledProcessError):
+        paths = list(repo.rglob("*"))
+    return [p for p in paths if not SKIP_DIRS & set(p.relative_to(repo).parts)]
+
+
+def ignored(repo, target):
+    """True when git ignores the path: local files such as .cargo/config.toml."""
+    result = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", target],
+                            capture_output=True)
+    return result.returncode == 0
+
+
+def line_count(path):
+    return len(path.read_text(errors="replace").splitlines())
+
+
+def exists(repo, doc, target, suffixes):
+    """A reference resolves from the doc, the repo root, or as the tail of a tracked path."""
+    if (doc.parent / target).exists() or (repo / target).exists():
+        return True
+    tail = "/" + target.strip("/")
+    return any(s.endswith(tail) or (tail + "/") in s for s in suffixes) or ignored(repo, target)
+
+
+def check_refs(repo, doc, suffixes):
+    """Report links and backticked repo paths in a doc that do not exist."""
+    text = doc.read_text(errors="replace")
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    prose = re.sub(r"`[^`\n]*`", "", text)
+    targets = {m for m in LINK_RE.findall(prose) if "://" not in m and not m.startswith("mailto:")}
+    for m in CODE_PATH_RE.findall(text):
+        placeholder = re.search(r"[<>*{}$~]|\.\.\.", m) or re.match(r"[A-Z][A-Z0-9_]*/", m)
+        if not placeholder and not m.startswith(("/", "~")):
+            targets.add(m)
+    for target in sorted(targets):
+        if not exists(repo, doc, target, suffixes):
+            report("WARN", doc.relative_to(repo), f"reference not found: {target}")
+
+
+def frontmatter(path):
+    text = path.read_text(errors="replace")
+    if not text.startswith("---"):
+        return None
+    end = text.find("\n---", 3)
+    if end < 0:
+        return None
+    fields, key = {}, None
+    for line in text[3:end].splitlines():
+        m = re.match(r"^([A-Za-z_-]+):\s*(.*)$", line)
+        if m:
+            key, value = m.group(1), m.group(2).strip()
+            fields[key] = "" if value in (">-", ">", "|", "|-") else value.strip("'\"")
+        elif key and line.startswith((" ", "\t")):
+            fields[key] = (fields[key] + " " + line.strip()).strip()
+    return fields
+
+
+def check_skill(repo, skill_md):
+    rel = skill_md.relative_to(repo)
+    fields = frontmatter(skill_md)
+    if fields is None:
+        report("ERROR", rel, "missing YAML frontmatter")
+        return
+    name, desc = fields.get("name", ""), fields.get("description", "")
+    if not name:
+        report("ERROR", rel, "frontmatter has no name")
+    elif name != skill_md.parent.name:
+        report("ERROR", rel, f"name '{name}' differs from directory '{skill_md.parent.name}'")
+    elif not NAME_RE.match(name) or len(name) > 64:
+        report("ERROR", rel, f"name '{name}' is not lowercase-hyphenated, 1-64 characters")
+    if not desc:
+        report("ERROR", rel, "no description: agents will never load it")
+    elif len(desc) > 1024:
+        report("ERROR", rel, f"description is {len(desc)} characters (max 1024)")
+    elif not re.search(r"\bwhen(ever)?\b|\buse (for|to)\b|\bload (before|for)\b", desc, re.I):
+        report("WARN", rel, "description does not say when to use the skill")
+    n = line_count(skill_md)
+    if n > SKILL_MAX:
+        report("ERROR", rel, f"{n} lines (spec max {SKILL_MAX}); move detail to references/")
+    elif n > SKILL_WARN:
+        report("WARN", rel, f"{n} lines; consider moving detail to references/")
+
+
+def dir_hash(path):
+    h = hashlib.sha256()
+    for f in sorted(p for p in path.rglob("*") if p.is_file()):
+        h.update(str(f.relative_to(path)).encode())
+        h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+def main():
+    repo = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+    files = tracked_files(repo)
+    root = repo / "AGENTS.md"
+    claude = repo / "CLAUDE.md"
+
+    if not root.exists():
+        report("ERROR", "AGENTS.md", "missing root AGENTS.md")
+    else:
+        n = line_count(root)
+        if n > ROOT_MAX:
+            report("ERROR", "AGENTS.md", f"{n} lines (keep under {ROOT_MAX}, aim for {ROOT_WARN})")
+        elif n > ROOT_WARN:
+            report("WARN", "AGENTS.md", f"{n} lines (aim for {ROOT_WARN})")
+        if claude.exists() and not claude.is_symlink():
+            if "@AGENTS.md" not in claude.read_text(errors="replace"):
+                report("WARN", "CLAUDE.md", "does not import @AGENTS.md: Claude Code skips AGENTS.md")
+        elif not claude.exists():
+            report("WARN", "CLAUDE.md", "missing; add one containing @AGENTS.md so a "
+                   "CLAUDE.local.md cannot hide AGENTS.md from Claude Code")
+
+    nested = [f for f in files if f.name == "AGENTS.md" and f != root and f.exists()]
+    agent_docs = [root] if root.exists() else []
+    for f in nested:
+        agent_docs.append(f)
+        n = line_count(f)
+        if n > NESTED_WARN:
+            report("WARN", f.relative_to(repo), f"{n} lines (nested files aim for {NESTED_WARN})")
+    if nested and root.exists() and "AGENTS.md" not in root.read_text().replace("# AGENTS.md", ""):
+        report("WARN", "AGENTS.md", "nested AGENTS.md files exist but the root never tells the "
+               "agent to read them (Codex started at the root will not load them)")
+
+    instructions = sorted((repo / ".agents/instructions").glob("*.md"))
+    routed_text = "\n".join(d.read_text(errors="replace") for d in agent_docs)
+    for f in instructions:
+        agent_docs.append(f)
+        if f.name not in routed_text:
+            report("WARN", f.relative_to(repo), "not routed from any AGENTS.md: agents never read it")
+    if instructions:
+        total = sum(line_count(f) for f in instructions)
+        print(f"INFO  .agents/instructions: {len(instructions)} files, {total} lines")
+
+    suffixes = ["/" + str(f.relative_to(repo)) for f in files]
+    for doc in agent_docs:
+        check_refs(repo, doc, suffixes)
+
+    skills_dir = repo / ".agents/skills"
+    claude_skills = repo / ".claude/skills"
+    for skill_md in sorted(skills_dir.glob("*/SKILL.md")):
+        check_skill(repo, skill_md)
+    if skills_dir.is_dir():
+        if not claude_skills.exists():
+            report("WARN", ".claude/skills", "missing; link it to ../.agents/skills so Claude "
+                   "Code discovers the skills")
+        elif not claude_skills.is_symlink():
+            for copy in sorted(claude_skills.glob("*/SKILL.md")):
+                twin = skills_dir / copy.parent.name
+                if twin.is_dir() and not copy.parent.is_symlink() and \
+                        dir_hash(twin) != dir_hash(copy.parent):
+                    report("WARN", copy.parent.relative_to(repo),
+                           f"differs from .agents/skills/{twin.name}: keep one copy")
+
+    sync_source = Path.home() / "Projects/tui-lipan/.agents/skills"
+    if sync_source.is_dir() and sync_source.resolve() != skills_dir.resolve():
+        for skill in sorted(skills_dir.glob("tui-lipan-*")):
+            canonical = sync_source / skill.name
+            if canonical.is_dir() and dir_hash(canonical) != dir_hash(skill):
+                report("WARN", skill.relative_to(repo),
+                       "differs from the canonical copy in tui-lipan: resync, move local "
+                       "additions to a local skill")
+
+    print(f"done: {findings.get('ERROR', 0)} errors, {findings.get('WARN', 0)} warnings")
+    sys.exit(1 if findings.get("ERROR") else 0)
+
+
+if __name__ == "__main__":
+    main()
