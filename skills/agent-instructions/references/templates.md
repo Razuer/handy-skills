@@ -1,6 +1,7 @@
 # Templates
 
-Replace every `<placeholder>`, delete sections that do not apply, and verify every command.
+Replace every `<placeholder>` and verify commands and links. For a single tool, keep the relevant
+hazard, commands and completion criteria. Omit routing tables without destinations.
 
 ## Root AGENTS.md
 
@@ -11,7 +12,8 @@ Replace every `<placeholder>`, delete sections that do not apply, and verify eve
 
 ## Never compromise
 
-- <Property users depend on, e.g. "Sessions survive a client crash.">
+- <Property consumers depend on and how to verify it, e.g. "An invalid input leaves
+  existing data unchanged. Compare the stored values before and after the operation.">
 
 ## Ways to hurt yourself
 
@@ -26,8 +28,8 @@ calling work done, say which of these applied:
 
 ## Commands
 
-- `scripts/check`: everything CI runs. Run it before handing off.
-- `<one-test command>`: iterate on one test.
+- `<local check command>` covers <checks shared with CI>. <Name any CI-only checks.>
+- `<focused check command>` verifies <one behavior or artifact>.
 - Do not <expensive or conflicting command>.
 
 ## Read before editing
@@ -36,6 +38,7 @@ Before editing a file, read every `AGENTS.md` between the repository root and th
 
 | When you touch | Read |
 | --- | --- |
+| Behavior changes, verification, tests or fixtures | [Testing](.agents/instructions/testing.md) |
 | <area or kind of change> | [<file>](<path>) |
 
 ## Skills
@@ -52,8 +55,8 @@ Check whether your change makes any agent instructions, project skills or their 
 inaccurate. Update affected guidance in the same commit. Remove obsolete rules and link to
 one canonical source for each rule.
 
-Report the checks you ran and their results, and name anything you could not verify. These rules
-are defaults: when one fights the task, say so and ask before breaking it.
+Report which checks ran, what they demonstrated and what remains unverified. If a rule conflicts
+with the task, say so and ask before departing from it.
 ````
 
 ## CLAUDE.md
@@ -73,7 +76,7 @@ are defaults: when one fights the task, say so and ask before breaking it.
 
 ## Verify
 
-- `<command>` covers this directory. <What a change here must add, e.g. a split-input case.>
+- `<command>` checks <observable outcome, e.g. splitting input across reads preserves output>.
 
 See <maintainer doc> for the design.
 ````

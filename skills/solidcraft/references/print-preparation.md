@@ -13,7 +13,9 @@ a normal MCP build without changing the live CAD document.
 1. Export each printable part to its own mesh. Leave the source exports intact.
 2. Choose a print orientation deliberately using overhangs, contact area, joints,
    layer strength, and desired surfaces. The utility does not find a best pose
-   or prove that a part needs no supports.
+   or prove that a part needs no supports. Run the overhang audit
+   (`structural-sizing-and-dfam.md` 2.3.1) on every exported part in its print pose.
+   Redesign the surfaces it flags, or state in the README that the part needs supports.
 3. Create a project-local `print-manifest.json`. Paths resolve relative to the
    manifest. All coordinates, mesh units, and CAD volumes must already be mm
    and mm³; STL has no intrinsic units and this utility does not guess them.
@@ -97,9 +99,8 @@ failed (report written, no new STLs); **2** manifest, fit, I/O, or other input
 error. Non-watertight, inconsistently wound, nonpositive-volume, degenerate,
 unexpectedly disconnected, or volume-mismatched meshes fail the audit.
 
-Manufacturing stays **UNVERIFIED**, including after a mesh PASS, until the
-separate slicer/physical checks required by the main skill have been completed.
-Watertightness does not rule out self-intersections; this utility does not test
+A mesh PASS says nothing about printability; don't report manufacturing status
+(the report's `manufacturing_status` field is ignored). Watertightness does not rule out self-intersections; this utility does not test
 triangle self-intersections or minimum wall thickness.
 
 ## Tool regression tests

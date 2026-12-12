@@ -1,160 +1,148 @@
 ---
 name: project-kickoff
 description: >-
-  Start a new project or repository the user's way: research first, a layered architecture
-  enforced by the build, a short AGENTS.md with nested AGENTS.md and project skills, a single check
-  script mirroring CI, git hooks with DCO sign-off, checkpoint commits, slim tests, short docs, rozi
-  for terminal work, and fixes upstream in tui-lipan or rozi instead of local workarounds. Use when
-  starting any new project, app or repo from scratch, preparing a repo before implementation,
-  setting up AGENTS.md, agent instructions or project skills, or when asked how the user's projects
-  are organized. Ships copy-ready templates for Rust and tui-lipan projects.
+  Start a project or repository in any language. Research dependencies, define contracts and
+  verification, enforce architectural boundaries, and set up CI, signed-off checkpoints, docs,
+  AGENTS.md and project skills. Use when starting a library, service, CLI, website, desktop or
+  terminal app, automation or other project, preparing a repo before implementation, or
+  explaining how the user's projects are organized. Includes optional Rust,
+  tui-lipan and terminal capture templates.
 ---
 
 # Project kickoff
 
-Set a project up so every agent follows the same rules from the first commit. The worked example
-is `~/Projects/t3-tui` (fresh); `~/Projects/rozi` is the mature version of the same layout. When
-this skill and a project's own `AGENTS.md` disagree, the project wins.
+Start with the deliverable and its users. Follow the repository's own instructions where they
+differ from this skill. Use `agent-instructions` for the placement and maintenance of agent docs.
 
-## The user's rules
+## Choose the scope
 
-These go into every project's `AGENTS.md` under "How we work" (the template has them verbatim):
+For a single-purpose project, start with the implementation, a README, one check command and
+the root template through `## Verify the change`. Include the Claude adapter when applicable.
+Keep contracts next to their checks. A small project still needs verification for serious risks.
 
-1. **No MVPs.** Build the finished thing, pick the best design, never cut a corner for size. With
-   agents, large work is cheap: do not quote human-scale estimates or shrink scope for effort.
-2. **Breaking changes are welcome.** No backward compatibility, aliases or shims. Chase perfection.
-3. **Fix what you touch.** Related improvements happen now, in their own commit.
-4. **Fix upstream.** A gap or bug in tui-lipan or rozi is fixed there, never worked around locally.
-5. **No duplicated UI code.** Apps compose a `ui` kit of configured tui-lipan widgets.
-6. **Commit every checkpoint**, signed off, conventional, green.
-7. **Show visual changes.** Capture with rozi and attach to the PR or hand-off.
-8. **rozi drives terminals**: manual tests, visual checks, recordings. Never tmux.
-9. **Cover meaningful test gaps.** Name a realistic production defect worth fixing before adding
-   a test. Use the existing coverage first. Adapt the testing template to the project's contracts.
-10. **Document every feature, briefly.** User docs ship with the feature in the same commit:
-    simple, modern, maintainable, nothing obvious. Short means few words, never none.
-11. **Maintain agent docs.** A short root `AGENTS.md`, nested `AGENTS.md` where a layer has its own
-    invariants, and project skills for reusable know-how, updated whenever something new is
-    learned. A rule a tool can check becomes a check. The `agent-instructions` skill has the rules.
+Add structure when it solves a specific problem.
 
-PRs come later. Early on, work lands on `main` in checkpoint commits.
+| Need | Add |
+| --- | --- |
+| Separate responsibilities with enforceable dependencies | Modules or packages and a check for forbidden dependencies |
+| Ownership or data flow is hard to infer | `dev/architecture.md` |
+| Multiple feature areas or planned milestones | Linked docs by area or `dev/roadmap.md` for the plan |
+| A rule applies across directories or differs in one subsystem | A routed topic guide or a nested `AGENTS.md`, respectively |
+| Repeated work needs project-specific knowledge | A skill with a concrete trigger |
+
+These are engineering choices. The root template's **Working preferences** are the user's
+defaults for new projects. Preserve them across stacks and respect existing team policies.
+
+## Choose verification by deliverable
+
+Choose language, runtime, interface and hosting independently. Combine the rows that apply.
+A Rust service can use the Rust templates alone. A Python CLI can use terminal capture without
+any Rust tooling. A windowed tui-lipan app needs a window capture.
+
+| Deliverable | What to verify | Example evidence |
+| --- | --- | --- |
+| Library or SDK | Public API, errors, compatibility | Build and run a small consumer |
+| Service or API | Requests, authorization, persistence, recovery | Exercise real endpoints against isolated storage |
+| CLI or automation | Arguments, streams, exit status, side effects | Run the command in a temporary directory |
+| Website or GUI | Interactions, accessibility, supported layouts | Drive the browser or host app and inspect captures |
+| Terminal UI | Input, resize, rendering, process lifecycle | Drive an isolated session and inspect a PNG |
+| Data pipeline | Schema, reruns, partial failures | Replay representative fixtures and compare results |
 
 ## Workflow
 
-1. **Research before structure.** Read the upstream code and docs the project builds on (clone into
-   a scratch dir). Verify each fact you will rely on: run the CLI's `--help`, read the source. Note
-   what stays unverified. The findings seed the project's domain skill.
-2. **Design the architecture.** Choose layers by responsibility and make the build enforce them
-   (one crate per layer, with dependencies pointing one way, forbidden edges in `deny.toml`).
-   Explain it in `dev/architecture.md`: who owns what, the data flow, state rules and why. Put each
-   layer's invariants in its own `crates/<layer>/AGENTS.md`.
-3. **Create the repo.**
-   - `git init -b main`, then `git config core.hooksPath .githooks`.
-   - Use the identity of the sibling projects (`git -C ../rozi log -1 --format='%an <%ae>'`).
-     For tui-lipan ecosystem repos it is `adam@tui-lipan.dev`, not the global email.
-   - Never invent a remote or repository URL.
-4. **Copy and fill templates** from `templates/` (layout below). Replace every `<placeholder>`,
-   delete rules that do not apply, and verify every command and flag you write down.
-5. **Write project-specific files**: `dev/architecture.md`, a nested `AGENTS.md` per layer (the `ui`
-   kit's covers theme tokens and the action and keymap model), the root's "ways to hurt yourself"
-   and "hit every surface" lists, and `dev/roadmap.md` (milestones ordered by
-   dependency, a status table with each milestone's user-docs page, open decisions, risks; no
-   MVP phase).
-6. **Seed the user docs.** Write `README.md` plus one `docs/` page per planned feature area, each
-   with its opening sentences. Map areas to pages in `documentation.md`. With no pages, "update
-   the docs the change affects" matches nothing, and agents skip docs.
-7. **Write project skills**:
-   - The capture skill (`templates/skills/capture-SKILL.md`).
-   - A domain skill: the upstream contract, a source map, verified facts with unverified ones
-     marked, and working scripts. Test every script before committing it.
-8. **Sync framework skills.** Run `scripts/sync-tui-lipan-skills` (copies `tui-lipan-app-builder`
-   and `tui-lipan-visual` from `../tui-lipan` and stamps their hashes). Then link Claude to the
-   skills: `ln -s ../.agents/skills .claude/skills`.
-9. **Gate.** Build, then run `scripts/check` until it is green. Run
-   `python3 ~/.agents/skills/agent-instructions/scripts/audit .` and fix what it reports.
-10. **Commit in checkpoints**, staging explicit paths:
-    - `build: set up the workspace and crate boundaries`
-    - `ci: add hooks, check scripts and CI`
-    - `docs: add the agent guide, user docs, skills and roadmap`
-11. **Report open decisions** (name, license, policies) instead of blocking on them. Pick a
-    sensible default and record it in the roadmap.
+1. **Research first.** Read the relevant upstream source and docs. Verify the supported versions,
+   APIs, commands and flags you will rely on. Use scratch data and mark assumptions still unverified.
+2. **Define correctness early.** Before substantial implementation, identify observable behavior,
+   affected contracts and how to verify them. If using `testing.md`, pair each important contract
+   with a check or fixture. Reproduce regressions first when practical. Keep test order flexible and
+   add coverage only for meaningful gaps.
+3. **Design for the finished product.** Choose boundaries by responsibility. Enforce dependency
+   direction with the toolchain's visibility or lint rules. Verify restrictions with a forbidden
+   dependency where applicable.
+4. **Create the repo.** For a new Git repository use `git init -b main`. Verify the local author
+   identity for this project. Never invent a remote or repository URL. Install the selected hooks
+   and run `git config core.hooksPath .githooks` in the new repo.
+5. **Adapt the templates below.** Replace placeholders, remove irrelevant rules and routes, and
+   verify every command and link. Keep the root guide under 100 lines. Name concrete hazards,
+   safe alternatives and affected surfaces. Add nested guides only where invariants differ.
+6. **Seed docs.** Put setup and first use in the README. Link any feature pages and map them in
+   `documentation.md` when present. If a roadmap is useful, include dependencies, status, docs
+   links, risks and open decisions.
+7. **For project skills**, capture verified upstream contracts, source locations and tested
+   procedures. Route them from the root. For Claude discovery, create `.claude/`
+   and link `ln -s ../.agents/skills .claude/skills` if absent. Keep one canonical copy.
+8. **Set up checks.** Write `scripts/check` in the project's toolchain or use the Rust template.
+   If a native task is more appropriate, substitute it throughout the guides and CI. Include the
+   formatter, lint, build, tests and dependency checks as applicable. Include `git diff --check`
+   and `git diff --cached --check`. Have CI run the same checks. State any platform or CI-only
+   differences. Test every script and hook you ship.
+9. **Verify and commit.** Run the build where applicable, the local checks and
+   `python3 ~/.agents/skills/agent-instructions/scripts/audit .`. Resolve applicable findings. Stage explicit
+   paths and commit coherent checkpoints. A small project can ship in one. Report actual results,
+   unverified behavior and open decisions.
 
-## Layout
+## Common templates
 
-```
-AGENTS.md                      how we work, hazards, surfaces, checks, routing tables
-CLAUDE.md                      @AGENTS.md
-README.md                      short: what it is, install, quick start, docs index, license
-docs/                          user docs, one page per feature area
-.agents/instructions/          cross-cutting policies, routed from AGENTS.md
-  testing.md documentation.md framework.md git.md agent-docs.md
-.agents/skills/                project skills + synced tui-lipan-* skills and their stamp
-.claude/skills -> ../.agents/skills
-.githooks/                     prepare-commit-msg (DCO), pre-commit (lockfile sources),
-                               commit-msg (warns on undocumented feat/fix)
-.github/                       workflows/ci.yml, workflows/dco.yml, PULL_REQUEST_TEMPLATE.md
-scripts/                       check, fmt, sync-tui-lipan-skills
-dev/architecture.md            layers, ownership, data flow and the reasons
-dev/roadmap.md                 status table, milestones, open decisions, risks
-crates/<layer>/                one crate per layer (Rust)
-crates/<layer>/AGENTS.md       that layer's invariants and how to verify changes
-Cargo.toml clippy.toml deny.toml .gitignore .gitattributes
-```
+Paths are relative to `templates/`. Copy only the files that apply. Keep executable bits.
+Include only routes to files you create. Keep the nested guide's architecture link only if used.
 
-| Template | Becomes |
+| Source | Destination and adaptation |
 | --- | --- |
-| `templates/AGENTS.md` | `AGENTS.md` |
-| `templates/CLAUDE.md` | `CLAUDE.md` |
-| `templates/nested-AGENTS.md` | `crates/<layer>/AGENTS.md`, one per layer with invariants |
-| `templates/instructions/*.md` | `.agents/instructions/` |
-| `templates/skills/capture-SKILL.md` | `.agents/skills/<project>-capture/SKILL.md` |
-| `templates/scripts/*` | `scripts/` (keep executable) |
-| `templates/githooks/*` | `.githooks/` (set `<crate-prefix>` in `pre-commit`) |
-| `templates/github/` | `.github/` |
-| `templates/rust/*` | repo root (`gitignore` becomes `.gitignore`) |
+| `AGENTS.md`, `CLAUDE.md` | Repository root |
+| `nested-AGENTS.md` | `<subsystem>/AGENTS.md` |
+| `instructions/*.md` | `.agents/instructions/` with real contracts, dependencies and doc paths |
+| `githooks/` | `.githooks/` for DCO sign-off and a documentation reminder |
+| `github/` | `.github/` for GitHub projects. Set up the toolchain before running the local check. |
 
-## Not Rust or not tui-lipan
+## Optional templates
 
-Keep the rules, the layout and the agent docs. Then:
+### Rust
 
-- Rewrite `scripts/check`, `scripts/fmt` and CI for the toolchain.
-- Drop the lockfile-source hook, the skill sync script and the tui-lipan rules when they do not
-  apply.
-- Keep "fix upstream" for whatever the project builds on.
+- Use `rust/Cargo.toml`, `rust/clippy.toml`, `rust/deny.toml`, `rust/.gitattributes` and
+  `rust/gitignore` (rename to `.gitignore`). Adapt the workspace members, lint inheritance,
+  license and supported Rust version. Use `crates/<layer>/` for separate crates when warranted.
+- Copy `rust/scripts/check` to `scripts/check`. Use `cargo fmt --all` for formatting. On GitHub
+  use `rust/github/workflows/ci.yml` in place of the common CI workflow. Match the toolchain
+  and supported platforms. For registry-only dependencies install `rust/githooks/pre-commit`
+  with `<crate-prefix>` set to the workspace prefix.
+- **Enforce layers beyond Cargo's arrows.** `[bans] deny` with `wrappers` in `deny.toml` limits which
+  crate may depend on wgpu, winit, ratatui and the like. Add a forbidden edge once and see it fail.
+- **cargo-deny warns about allowlisted licenses that no crate uses yet.** The template sets
+  `unused-allowed-license = "allow"`.
 
-## Writing agent docs
+### Visual changes and terminal work
 
-Follow the `agent-instructions` skill. In short:
+- For visual interfaces, share configured components and document the capture procedure. Attach
+  inspected images or a short recording to the PR or hand-off. Use neutral demo data.
+- **Windowed projects:** the rozi capture template does not apply. Write a window capture skill, and
+  leave out commands for tools that have not landed.
+- Use the project's browser tooling for web pages. For terminal projects put the rule to use
+  rozi for manual terminal work, never tmux, in the generated guide.
+  For terminal captures adapt `skills/capture-SKILL.md` to the build and launch commands and
+  install as `.agents/skills/<project>-capture/SKILL.md`. Ignore `/captures/` and `*.rozirec`.
 
-- The root `AGENTS.md` stays under 100 lines: how we work, hazards, surfaces, checks, routing
-  tables. A layer's invariants go in its nested `AGENTS.md`; cross-cutting policies in
-  `.agents/instructions/`; the reasons in `dev/`. Procedures, source maps and gotchas go to skills.
-- Every line must name something an agent would otherwise get wrong here. Rules a tool can check
-  become checks.
-- Imperative rules, each said once, with links instead of repetition. No history, no dates, no
-  diary.
-- A skill's `description` names what it does and exactly when to load it.
-- Synced skills are never edited in the consuming repo.
+### tui-lipan
+
+- For the user's tui-lipan ecosystem repos verify the sibling Git identity (`adam@tui-lipan.dev`).
+  See `~/Projects/t3-tui` and `~/Projects/rozi` for examples. Set the verified stable tui-lipan
+  version in workspace dependencies. Use `tui-lipan/framework.md` as the project's `framework.md`.
+- Compose a shared UI kit. Put theme tokens, actions and keymap rules in its nested guide.
+  Route components to `tui-lipan-app-builder` and headless rendering to `tui-lipan-visual`.
+- Copy `tui-lipan/scripts/` into `scripts/`. Run `scripts/sync-tui-lipan-skills` from the project
+  root to sync from `../tui-lipan`. Add `scripts/sync-tui-lipan-skills --check` to local checks
+  and CI. Use `scripts/fmt --check` for formatting checks with `ui-fmt` installed.
 
 ## Pitfalls
 
-- **Agents skip docs when the rules only limit them.** In t3-tui, 31 of 39 feat/fix commits
-  shipped without user docs, because every rule said how little to write and no page existed.
-  Keep the definition of done, the "when to write" rule, the seeded pages, and the hook together.
-
-- **Verify flags before documenting them.** The t3 CLI uses `--base-dir`; the dev runner's
-  `--home-dir` was wrong for it.
-- **Pin to stable releases** of fast-moving upstreams; nightlies are previews.
-- **`git diff --check` skips staged changes.** The check script also runs `--cached`.
-- **cargo-deny warns about allowlisted licenses that no crate uses yet.** The template sets
-  `unused-allowed-license = "allow"`.
-- **Never point probes or tests at live data** (for example `~/.t3`). Use a scratch dir and copy
-  data into it.
-- **Never document a tool that does not exist yet.** Add it to the skill when it lands.
-- **Delegating to subagents:** tell them which docs to read, what they may change, which check
-  proves done, and how to report.
+- Point the documentation reminder at the actual user docs. The README alone can suffice.
+- **Script a domain skill's source map.** A check that greps every named location catches wrong and
+  stale anchors (see `tui-lipan-host` in `~/Projects/tui-lipan-desktop`). Warn, do not fail, in
+  `scripts/check`: siblings move on their own.
+- Pin stable upstream releases. Verify flags before documenting them. Never point probes at live
+  data or document a tool that does not exist yet.
+- When delegating, specify the docs to read, editable paths, checks and hand-off.
 
 ## After kickoff
 
-Save a project memory that points at the repo, and keep the skill current: when a kickoff teaches
-something new, update this skill and its templates.
+Save a project memory pointing at the repo when available. For recurring kickoff problems,
+use the evaluation cases in `agent-instructions` before expanding these templates.

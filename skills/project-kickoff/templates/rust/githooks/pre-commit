@@ -1,15 +1,8 @@
 #!/bin/sh
 set -eu
 
-# Refuse a Cargo.lock whose entries have lost their registry source.
-#
-# A `[patch.crates-io]` in a local, gitignored `.cargo/config.toml` - the usual way to develop
-# against a checkout of tui-lipan next door - rewrites Cargo.lock so the patched packages carry
-# neither `source` nor `checksum`. Every CI job runs `--locked`, and a lockfile entry with no
-# registry source fails there immediately, for reasons that look nothing like the change being
-# committed. The release pipeline is worse: it builds and signs against whatever the lockfile says.
-#
-# Only the workspace's own package legitimately lacks a source.
+# Local path overrides can remove a dependency's source from Cargo.lock and break locked CI
+# builds. Allow only the workspace's own packages to omit their source.
 
 git diff --cached --name-only --diff-filter=ACM | grep -qx 'Cargo.lock' || exit 0
 
@@ -41,6 +34,6 @@ This is what a local [patch.crates-io] does to the lockfile, and it breaks every
     mv .cargo/config.toml.off .cargo/config.toml
     git add Cargo.lock
 
-Passing --no-verify commits it anyway, if a path dependency is genuinely intended.
+For intentional workspace dependencies, check the workspace prefix in this hook.
 EOF
 exit 1

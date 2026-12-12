@@ -1,14 +1,13 @@
-# <crate or directory>
+# <subsystem>
 
-<One sentence: what this layer owns, and what it must not depend on.>
+<What this subsystem owns and which dependencies it may use.>
 
 ## Invariants
 
-- <What must stay true here, and the visible failure when it does not.>
+- <What must stay true here and the observable failure if it breaks.>
 
 ## Verify
 
-- `<command>` covers this directory. <What a change here must add, e.g. a snapshot for a new
-  screen state.>
+- `<command>` checks <specific observable behavior at this boundary>.
 
-The reasons behind these rules: [dev/architecture.md](<relative path>/dev/architecture.md).
+See [architecture](<relative path>/dev/architecture.md) for the design.

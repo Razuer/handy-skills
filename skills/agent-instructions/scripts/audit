@@ -9,10 +9,12 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 ROOT_WARN, ROOT_MAX, NESTED_WARN, SKILL_WARN, SKILL_MAX = 100, 200, 60, 150, 500
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s#]+)(?:#[^)]*)?\)")
+GUIDE_PATH_RE = re.compile(r"(?<![\w./-])(?:\.\.?/)*\.agents/instructions/[\w.-]+\.md\b")
 # A backticked token counts as a path when it has a directory and ends in an extension or "/".
 CODE_PATH_RE = re.compile(r"`(?:\./)?([\w\-][\w.\-]*(?:/[\w.\-]+)+(?:\.\w{1,5}|/))`")
 SKIP_DIRS = {".git", "node_modules", "target", ".repos", "vendor", "dist", "build"}
@@ -57,11 +59,29 @@ def exists(repo, doc, target, suffixes):
 
 
 def check_refs(repo, doc, suffixes):
-    """Report links and backticked repo paths in a doc that do not exist."""
+    """Check links relative to the document and return paths it routes to."""
     text = doc.read_text(errors="replace")
-    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    text = re.sub(r"```.*?```|<!--.*?-->", "", text, flags=re.S)
     prose = re.sub(r"`[^`\n]*`", "", text)
-    targets = {m for m in LINK_RE.findall(prose) if "://" not in m and not m.startswith("mailto:")}
+    routes = set()
+    for target in sorted(set(LINK_RE.findall(prose))):
+        if re.match(r"[\w+.-]+:|//", target):
+            continue
+        path = unquote(target.split("?", 1)[0])
+        base = repo if path.startswith("/") else doc.parent
+        dest = base / path.lstrip("/")
+        if dest.exists():
+            routes.add(dest.resolve())
+        else:
+            report("WARN", doc.relative_to(repo), f"reference not found: {target}")
+
+    # A bare path may be relative to the repository root. Never count a link's
+    # label or a broken Markdown destination as a second, bare route.
+    for path in GUIDE_PATH_RE.findall(LINK_RE.sub("", text)):
+        base = doc.parent if path.startswith(("./", "../")) else repo
+        routes.add((base / path).resolve())
+
+    targets = set()
     for m in CODE_PATH_RE.findall(text):
         placeholder = re.search(r"[<>*{}$~]|\.\.\.", m) or re.match(r"[A-Z][A-Z0-9_]*/", m)
         if not placeholder and not m.startswith(("/", "~")):
@@ -69,6 +89,7 @@ def check_refs(repo, doc, suffixes):
     for target in sorted(targets):
         if not exists(repo, doc, target, suffixes):
             report("WARN", doc.relative_to(repo), f"reference not found: {target}")
+    return routes
 
 
 def frontmatter(path):
@@ -155,19 +176,19 @@ def main():
         report("WARN", "AGENTS.md", "nested AGENTS.md files exist but the root never tells the "
                "agent to read them (Codex started at the root will not load them)")
 
+    suffixes = ["/" + str(f.relative_to(repo)) for f in files]
+    routes = set()
+    for doc in agent_docs:
+        routes.update(check_refs(repo, doc, suffixes))
+
     instructions = sorted((repo / ".agents/instructions").glob("*.md"))
-    routed_text = "\n".join(d.read_text(errors="replace") for d in agent_docs)
     for f in instructions:
-        agent_docs.append(f)
-        if f.name not in routed_text:
+        check_refs(repo, f, suffixes)
+        if f.resolve() not in routes:
             report("WARN", f.relative_to(repo), "not routed from any AGENTS.md: agents never read it")
     if instructions:
         total = sum(line_count(f) for f in instructions)
         print(f"INFO  .agents/instructions: {len(instructions)} files, {total} lines")
-
-    suffixes = ["/" + str(f.relative_to(repo)) for f in files]
-    for doc in agent_docs:
-        check_refs(repo, doc, suffixes)
 
     skills_dir = repo / ".agents/skills"
     claude_skills = repo / ".claude/skills"

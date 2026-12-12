@@ -19,16 +19,14 @@ One fact lives in one place. Elsewhere, link to it.
 
 The rules below limit how much you write, never whether you write.
 
-- **Every user-visible feature ships with its docs in the same commit.** That covers new screens,
-  actions, keys, settings, CLI flags, and changed defaults. A feature without docs is not done.
-- No doc change is needed only for a polish, an internal change, or a fix that makes the app do
-  what the docs already say.
+- **Document changes users or consumers rely on in the same commit.** Include public interfaces,
+  configuration, workflows and defaults.
+- Skip docs for internal changes, cosmetic polish or fixes that restore documented behavior.
 
 | Area | Page |
 | --- | --- |
-| Install, quick start, overview | `README.md` |
+| Setup, first use, overview | `README.md` |
 | <feature area> | `docs/<page>.md` |
-| Configuration, keys, CLI flags | `docs/configuration.md` |
 
 Add a row and a page when a new area does not fit, and link the page from `README.md`.
 
@@ -47,6 +45,4 @@ Add a row and a page when a new area does not fit, and link the page from `READM
 - **Tables for facts, prose for explanations,** numbered steps for procedures. Short paragraphs,
   sentence-case headings.
 - **Cut as you add.** Reread the section you edited and remove what your change made redundant.
-- Call the product `<project>` consistently. Keys in code: `Ctrl+P`, `Esc`.
-- Screenshots in docs come from rozi captures of an isolated session (`<project>-capture` skill),
-  never from a personal session.
+- Call the project `<project>` consistently. Use isolated demo data in examples and captures.

@@ -1,6 +1,6 @@
 /target/
 
-# Local cargo overrides, such as a [patch.crates-io] path to ../tui-lipan. Never committed.
+# Local cargo overrides, including [patch.crates-io] path dependencies. Never committed.
 /.cargo/config.toml
 
 # Agent worktrees parked inside the repo.
@@ -9,7 +9,6 @@
 
 # Captures, recordings and scratch output. Attach them to the PR or hand-off, do not commit them.
 /captures/
-*.rozirec
 
 .DS_Store
 *.swp

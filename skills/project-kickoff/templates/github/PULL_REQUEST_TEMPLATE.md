@@ -1,21 +1,16 @@
 ## Summary
 
-<!-- What changed and why, as users or developers will notice it. Put breaking changes under
-`### Breaking changes` with how to migrate; a `!` title requires it. -->
-
-## Captures
-
-<!-- Required when users can see the change: rozi PNGs (before and after) or a short recording,
-made with the project's capture skill. Otherwise write "No visible change." -->
+<!-- Explain what changed and why. For breaking changes add a "### Breaking changes" section
+with migration steps. -->
 
 ## Verification
 
-<!-- Exact commands and manual checks. Name any check you could not run. -->
+<!-- Name the affected contracts, checks and results. Explain unverified risks.
+Attach before and after captures for visual changes. -->
 
 ## Checklist
 
 - [ ] `scripts/check` passes.
-- [ ] Tests cover new app logic, or the change needs none (see `.agents/instructions/testing.md`).
-- [ ] Docs, `AGENTS.md`, instructions and skills affected by the change are updated.
-- [ ] Framework gaps were fixed in tui-lipan or rozi, not worked around here.
+- [ ] Existing or new checks cover the relevant risks.
+- [ ] Affected user docs, agent guidance and skills are current.
 - [ ] Every commit has a DCO `Signed-off-by`.

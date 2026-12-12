@@ -109,11 +109,35 @@ This skill authorizes local commits in the design's project repo. That overrides
 
 Export one STL/3MF per printable part to `print/`, an assembly STEP to `step/`. For print
 preparation follow [print preparation](references/print-preparation.md) (shared script, manifest
-in project). Check mesh volume against CAD (~0.05%) and watertightness. Reopen the saved file and
+in project). Check mesh volume against CAD (~0.05%) and watertightness. Run the overhang audit in each
+part's print pose (support-free unless the README says otherwise). For every fit, state the play it gives
+(side and front/back, lever-amplified at the tip), not just the clearance. Reopen the saved file and
 confirm its key measurements. README ends with a status table: Geometry / Assembly & motion /
-Mesh / Manufacturing, each **PASS**, **FAIL** or **UNVERIFIED** with the measured evidence.
-Manufacturing stays UNVERIFIED until a slicer review and a test print. Final reply: same table,
+Mesh, each **PASS**, **FAIL** or **UNVERIFIED** with the measured evidence. No Manufacturing
+row (user preference: slicer/test-print status is never tracked). Final reply: same table,
 the commit hash, what's still open.
+
+## 8. Keeping this skill current
+
+You may update this skill (this file or `references/`) when you learn something that will help
+future designs succeed the first time. Only add a lesson when it is all of the following:
+
+- **Universal:** it applies to other designs, not just this one. Write the rule in general terms
+  (a sliding fit, a hook in its print pose, a boolean that falls back to a looser tolerance). Name the project
+  only as the evidence for the rule.
+- **Earned:** you or the user observed it: a measured print result, a reproduced engine trap,
+  or a check that caught a real defect. Don't add guesses or general advice already found in FDM guides.
+- **Worth it:** without it, the next build would fail, need a reprint, or waste a lot of time.
+  Skip one-off slips and anything the project's README or AGENTS.md already records.
+
+How to write it:
+- Put it in the matching reference (tolerances: assemblies-and-couplings; print-pose and support
+  rules: structural-sizing-and-dfam; engine traps: geometry-traps; threads: threads-and-fasteners).
+  Change SKILL.md only for a rule every build must follow.
+- Update an existing entry instead of adding a near-duplicate. Replace a value that a print has proven
+  wrong and keep the measured number next to it.
+- Keep it short: the rule, the number, and how it was measured. Mark untested values as untested.
+- Tell the user what you changed and where. Don't commit the skill's repository unless asked.
 
 ## Reference guidance (load only what's relevant)
 

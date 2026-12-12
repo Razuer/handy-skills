@@ -52,6 +52,11 @@ Choose a peak load $F_{\text{peak}}$ from the intended use and credible shock/mi
 ### 2.1 Consider channels and pockets for structural efficiency
 - Placing material away from the neutral axis can improve bending stiffness per unit mass. Compare section properties and slicer estimates rather than assuming a fixed advantage over infill.
 - Consider **recessed side pockets, channels, or filleted cutouts** when a solid section has excess capacity. Recalculate the remaining section and inspect load introduction, shear paths, and local stresses before removing material.
+- **Remove material that does no work, especially from large slabs.** A tall solid side wall reads as clunky
+  (user feedback on gravity-clamp-holder jaws). List the surfaces that actually contact or carry load,
+  keep them, and cut the rest with one large, deliberate shape: a round bite left a back spine and two hooked fingers,
+  26 % less mass. In a mechanism that moves by gravity or by its own weight, mass is a design input: recompute
+  the force balance (virtual work) after lightening a moving part, and tell the user which way it shifted.
 - When `ClampFrame` or `HangerArm` prints flat on its side, side web pockets facing upward (`+Y`) can avoid ceiling overhangs; for the downward-facing side (`-Y`), either keep the pocket shallow with slopes validated for the chosen process or use through-windows / truss slots that go all the way through `Y`.
 
 ### 2.2 Quantize Wall Thicknesses to Extrusion Multiples (`n × line_width`)
@@ -75,6 +80,38 @@ Confirm the actual wall toolpaths in the slicer; variable-width extrusion may ch
    A full 45° pointed teardrop adds `0.414 × r` of extra height. Truncate the apex with a narrow flat chord (`0.3–0.4 × Ø` wide) so the roof bridges in a `2–3 mm` span while keeping the hole compact and self-centering.
 4. **Elephant's-foot relief:**
    Consider a small first-layer chamfer on affected outer edges and bores. Choose its size from a calibration print and preserve required bearing/contact surfaces. No fixed chamfer guarantees immunity.
+5. **Lips, hooks and catches that curl over:** in print orientation, a hook that turns back over the part
+   (a J-hook lip, a snap catch, a ledge) usually has a round or flat ceiling underneath, and that ceiling needs
+   support. Design the underside as a `45°` ramp from the wall to the tip, tangent to a small tip round (round
+   only the top of the tip). Seen in gravity-clamp-holder: the J-hook's R1.5 inner round made the user print
+   supports. A 45° ramp tangent to the R1.5 tip kept the 3 mm reach and the front position and removed all support.
+   A ramp also acts as a lead-in that centres the held item.
+6. **Rounds on bed edges overhang.** A fillet on an edge that touches the bed (the bottom-back corner of a
+   part printed on its face) overhangs right from the first layer. Use a `45°` chamfer there and keep the
+   rounds for upward-facing edges.
+
+### 2.3.1 Overhang audit before delivery (do this every time, not after the user prints)
+
+Rotate each part into its print pose in your head. List the surfaces that face downward, other than the
+bed face, and check each one: holes, hook undersides, pockets, fillets on bottom edges, cut boundaries.
+Then measure it on the exported STL. A one-off command, nothing written to disk, with `UP` as the
+world axis that becomes printer Z (`1` = Y here), `BED` its minimum and `-0.7072` meaning more than 45°:
+
+```sh
+python3 -c "
+import struct,math
+d=open('print/part.stl','rb').read(); n=struct.unpack('<I',d[80:84])[0]; UP=1; BED=17.4; t=0
+for i in range(n):
+  o=84+i*50; v=[struct.unpack('<3f',d[o+12+12*k:o+24+12*k]) for k in range(3)]
+  a=[v[1][j]-v[0][j] for j in range(3)]; b=[v[2][j]-v[0][j] for j in range(3)]
+  c=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]; A=math.hypot(*c)/2
+  if A and c[UP]/(2*A)<-0.7072 and min(p[UP] for p in v)>BED+0.05: t+=A
+print('overhang area >45 deg, mm2:', round(t,2))"
+```
+
+Near `0` means the part prints support-free. Any real area needs a design change or an explicit note in the
+README that the part needs supports. Gravity-clamp-holder jaw: 77 mm² before the fix, 0.3 mm² after (facet noise
+on the 45° ramp). Bridges you designed on purpose (teardrop roofs, bridge membranes) show up here too: list them.
 
 ### 2.4 Preliminary serpentine spring sizing
 - Model a meander of $n$ beams with round U-turns, printed flat on the bed so bending stresses run along the extrusions.

@@ -21,6 +21,22 @@ Snap undercuts describe retention geometry, not fit clearance or a verified stra
 | **Free-spinning swivel (`ClampPad` on screw)** | `0.15–0.20 mm` | `0.30–0.40 mm` | Leave `0.20–0.30 mm` axial play so continuous rotation never binds. |
 | **Print-in-place (PiP) articulated joint** | `0.20–0.30 mm` | `0.40–0.60 mm` | Small gaps may fuse; use `45°` conical / double-cone capture. |
 | **Snap-fit radial undercut (PETG / PLA)** | `0.35–0.45 mm` (PETG) / `0.25 mm` (PLA) | `0.70–0.90 mm` | `25°–30°` lead-in ramp; `45°` shoulder for removable snaps, `90°` for permanent lock. |
+| **Sliding dovetail (slide with free travel, e.g. a gravity-return rack)** | **`0.10 mm` across each flank, `0.20 mm` behind the tail, `0.10 mm` at the neck** | — | Measured: `0.20 mm` across each flank + `0.40 mm` behind the tail printed with **~0.8 mm side play, which felt floppy** (gravity-clamp-holder, both parts printed back on bed). The 0.10/0.20 follow-up printed with a pulled-forward gap of 0.55 mm against 0.68 in CAD, so the **real flank clearance was about 0.05 mm**: about 0.25 mm side play, solid feel. Expect FDM to remove about 0.05 mm per flank on sliding fits like this. Size it with the play formula in 1.1. |
+
+### 1.1 Compute the play a clearance gives before printing
+
+Users judge clearance by the play they feel, so derive the play and compare it to what is acceptable
+(about `0.3 mm` side play for a slide that should feel solid):
+- **Dovetail** with flanks at angle `α` from the slide's depth direction (gravity-clamp-holder: `α = 19.6°`,
+  `tan α = 0.356`), horizontal gap `c` per flank and gap `f` behind the tail:
+  side play `= 2·(c + f·tan α)`; front/back play `= c/tan α + f`. A shallow dovetail magnifies the flank gap
+  into front/back play (`1/tan α ≈ 2.8×` here). With 0.2/0.4 that is 0.68 / 0.96 mm, and the print came out
+  about 0.1 mm looser still.
+- **Levers** multiply pin and axial play by `L/w` (section 2.3).
+- Prefer to change the cheaper part (the smaller print, not the one with threads) so a fit revision is one small
+  reprint. When a sliding part stands on the bed by its fitting faces, chamfer those bed edges (`0.4 mm`) so
+  elephant's foot does not eat the reduced clearance.
+- Record the measured result after the first print and update this table.
 
 ---
 

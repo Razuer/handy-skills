@@ -4,8 +4,7 @@ description: >-
   Run <project> for real inside rozi to test it by hand, drive flows, take PNG screenshots and record
   videos for pull requests and hand-offs. Use for any manual or visual check of <project>, for
   before/after captures of a visible change, and whenever a terminal must be driven: rozi replaces
-  tmux and ad-hoc PTY scripts here. For deterministic headless renders of a component, use
-  tui-lipan-visual instead.
+  tmux and ad-hoc PTY scripts here.
 ---
 
 # <project> capture
@@ -24,7 +23,7 @@ rozi api describe
 
 ## Set up
 
-1. Build: `cargo build -p <project>` (use `--release` only for performance work).
+1. Prepare the executable with `<build or setup command>`.
 2. Start any backend the app needs in the same session, on isolated data. Seed neutral demo
    content, so no personal paths, hostnames or repositories appear in captures.
 3. Open the app at a fixed size. Check a wide and a narrow layout for any layout change:
@@ -34,7 +33,7 @@ s=<project>-cap-$$
 rozi sessions new "$s" --detach --no-resurrect
 # backend, if any: rozi --session "$s" split --format json --title backend --argv <command>
 app=$(rozi --session "$s" split --format json --size 160x48 --title <project> \
-  --argv "$PWD/target/debug/<project>" <connect flags> | jq -r .data.id)
+  --argv <executable and arguments> | jq -r .data.id)
 rozi --session "$s" capture-pane --target "$app" --wait-for '<text of the ready screen>' --timeout 30s
 ```
 

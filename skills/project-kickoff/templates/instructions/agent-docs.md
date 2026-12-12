@@ -9,7 +9,7 @@ accurate, short and current. Stale guidance is worse than none.
 | Knowledge | Home |
 | --- | --- |
 | Rule for every change: how we work, hazards, surfaces, checks, routing | Root `AGENTS.md`, under 100 lines |
-| Invariant of one crate or directory, and how to verify changes there | That directory's `AGENTS.md`, under 60 lines |
+| Invariant of one subsystem, and how to verify changes there | That directory's `AGENTS.md`, under 60 lines |
 | Policy spanning unrelated directories | `.agents/instructions/<topic>.md`, routed from the root |
 | Recurring procedure, source map, verified facts, scripts | Skill in `.agents/skills/<name>/` |
 | How the system works and why | `dev/` (maintainer docs) |
@@ -22,8 +22,8 @@ accurate, short and current. Stale guidance is worse than none.
 - Update them in the same commit as the change that makes them wrong.
 - Before adding a rule, ask whether an agent would get it wrong without it, and whether a check
   could enforce it instead. A rule missed twice becomes a check.
-- When you solve something the next agent would otherwise rediscover (where a thing lives
-  upstream, how to drive a flow in rozi, a pitfall), add it to the matching skill. If no skill
+- When you solve something the next agent would otherwise rediscover (where an upstream
+  contract lives, how to reproduce a tricky failure), add it to the matching skill. If no skill
   fits and the task will recur, create one and route to it from `AGENTS.md`.
 - When something proves wrong, fix or delete it. Do not add a correction next to the stale text.
 - Record facts you verified. Mark anything inferred but unchecked, and check it when you can.
@@ -36,5 +36,5 @@ accurate, short and current. Stale guidance is worse than none.
   pinned revision).
 - A skill's `description` says what it does and exactly when to load it. Keep `SKILL.md` under 500
   lines; detail goes to `references/`.
-- `tui-lipan-*` skills are synced copies from `../tui-lipan`: change them there, then run
-  `scripts/sync-tui-lipan-skills`. `scripts/check` rejects local edits.
+- Edit shared skills at their canonical source. If this project copies them, document the sync
+  command and check for drift in CI.

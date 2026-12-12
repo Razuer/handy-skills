@@ -90,7 +90,38 @@ workarounds, not manufacturing clearances. Use the smallest effective offset and
 - `set_parameter` is a tool, not a batch command; in a batch use `parameters.add` / `parameters.change`.
 - **Bridged batch timeout:** a step reported as timed out may not have applied. Check the
   timeline before retrying.
+- **A boolean's `refined_tolerance` event (about 0.05 mm) can leave cracks in the STL.** If
+  `timeline.inspect` shows that event on a cut, the export may have T-junction cracks along the new
+  edges. The volume still matches, so only the watertight check catches it. Seen with a large-radius
+  cut that crosses a flat face. Move the cut earlier, onto simpler geometry, until its boolean has no
+  events. If the standard export still has open edges, export with `quality: "fine"`, which gave
+  0 open edges in the gravity-clamp-holder jaw.
 
+- **A cut whose face lands on another feature's face cracks the STL even when the volume matches.** Seen in
+  sugar-teaspoon-dispenser. A niche cut ending exactly on the floor top, a box trimming a boss flush with the
+  revolve's bottom, and a groove cut starting on the bottom face all logged `tool_nudge` (about 4e-4 mm). They
+  left open edges or a sealed sliver void (a second kernel `shell`) in the export. Fix by construction: let one
+  feature own that face. Start the niche 3 mm above the floor (a spill lip). Keep the boss 0.5 mm clear of the
+  bottom. Start the groove 0.5 mm below the face. Only the watertight check catches this.
+- **Small round holes that exit a large cylindrical wall** (a ⌀4.6 cross hole through an R55 wall) left sliver
+  triangles at the exit. A diamond (45°) hole with planar faces meshed clean and prints without support.
+- **`solid.revolve` with `axis: {origin, dir}` ignores expressions in `origin`** (it revolved about z=0 and gave a
+  346 mm torus). Draw the axis as a line in the profile sketch and pass its id (`axis: "l4"`).
+- **Fillet or chamfer on the straight vertical edge where a radial cut meets a cylinder wall** fails ("both faces next
+  to the edge must be planar"). Build rounds into a revolve profile with `sketch.fillet` instead (dial boss), or leave the edge sharp.
+- **The MCP `export` tool and the batch `export` step drop `quality`.** Use the engine command
+  `file.export {path, bodies, quality: "fine"}`. Standard quality was 0.05-0.06 % low in volume on 110 mm parts
+  (it fails the 0.05 % audit). Fine quality was within 0.015 %.
+- **Reopening a JSON at the path already open does not reload it.** Open a copy at another path, then save back.
+- **A large parameter move breaks two things silently** (sugar-teaspoon-dispenser, drum axis moved 104 mm):
+  - `solid.pattern.circular` with `axis: {face}` stores the axis origin as numbers. The pattern stayed on the old axis.
+    Redefine it with a face pick at the new place.
+  - A `sketch.fillet` arc's free points stayed behind. The arc re-solved on the wrong side of the corner (tangent
+    constraints `failing`, the revolved knob grew from r28 to r30.5), and dragging the points back did not fix it.
+  Check the bbox of every body after a big move. Draw edge breaks as lines between parametric points (a 45° chamfer
+  line) rather than sketch fillets in profiles that follow a parameter.
+- **A revolved cone cut that runs into many earlier cuts can fail with `boolean Cut: no result`.** Inserting it
+  earlier in the timeline, onto simpler geometry, worked; the later cuts then cut through it fine.
 
 ## Tool output and inspection
 

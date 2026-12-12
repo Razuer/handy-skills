@@ -11,7 +11,6 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates and every external version, declared once.
-tui-lipan = "<latest>"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

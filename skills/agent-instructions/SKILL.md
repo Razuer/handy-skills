@@ -10,18 +10,13 @@ description: >-
 
 # Agent instructions
 
-Give the agent the right fact at the moment it acts, not the most facts. What the evidence says
-(details and sources in `references/evidence.md`):
+Start from what the repository delivers, who consumes it and how to verify it. Use its actual
+build, test and release commands. A library may need a consumer example, a service an isolated
+request and a design system a browser capture. Omit irrelevant tools, platforms and workflows.
 
-- Instruction files rarely raise task success, and they raise cost by about 20%, because agents
-  obey every line: each mentioned tool gets run, each mentioned check gets done.
-- Overviews and file catalogs do not help. A rule that names a command, path or identifier does.
-- Content loaded on demand keeps about half the effect of content always in context. Skills that
-  trigger themselves are unreliable; a routing line ("when X, use skill Y") works.
-- Instructions that duplicate other docs drift: one in six paired sections disagree.
-
-So: keep the always-loaded part short and specific, put everything else where it loads when
-relevant, and move every rule that can be checked into a check.
+Keep always-loaded guidance short. Name the command, path or identifier that changes what an
+agent does. Route specialized knowledge explicitly and enforce rules in checks where possible.
+See `references/evidence.md` for the studies and their limits.
 
 ## Where each piece goes
 
@@ -29,23 +24,26 @@ relevant, and move every rule that can be checked into a check.
 | --- | --- |
 | Repository-wide constraint the agent could get wrong | Root `AGENTS.md` |
 | Invariant of one subsystem | Nested `AGENTS.md` in that directory |
+| Observable behavior users or callers rely on | Public API docs, specifications or executable contracts |
+| How to verify behavior across subsystems | `.agents/instructions/testing.md` linking to project checks and fixtures |
 | Policy spanning unrelated directories (git, docs, compatibility) | `.agents/instructions/<topic>.md`, routed from the root |
 | Repo-specific procedure, source map, verified facts, scripts | Skill in `.agents/skills/<name>/` |
 | How the system works and why | Maintainer docs (`docs/`, `dev/`), shared with humans |
 | A rule that can be checked | Type system, lint, test, check script, hook or CI |
 | Reproducible operation | Script in `scripts/` |
 | Plan, status, research notes | Issue or PR, never committed agent docs |
-| Personal preference | User-level config (`~/.claude/CLAUDE.md`, `CLAUDE.local.md`) |
+| Personal preference | User-level config unless explicitly adopted as a project default |
 
 Generic advice ("write clean code", "think carefully", "you are an expert") goes nowhere: delete it.
 
 ## Root AGENTS.md
 
-Aim for 50-100 lines, never over 200 (Claude Code warns past that). In this order:
+Keep it under 100 lines where possible. A small repo may need just a hazard, a check and
+completion criteria. Omit unused sections and routes. Use this order where applicable.
 
 1. **What it is and what never to compromise on**: two to five lines.
-2. **Ways to hurt yourself**: destructive actions specific to this repo (the user's live server or
-   data, real config and sockets, killing processes by name), each with the safe alternative.
+2. **Ways to hurt yourself**: project-specific hazards such as live data, published packages or
+   shared infrastructure, each with a concrete safe alternative.
 3. **Hit every surface**: the checklist for the repo's most common defect, a change that works on
    the tested path only (entry points, platforms, clients, modes, docs). Ask the agent to say which
    entries applied.
@@ -87,15 +85,15 @@ bots read too.
   deep. Test every script before committing it.
 - One canonical copy. A repository that consumes another project's skill syncs it with a script
   that stamps its hash, and never edits the copy; local additions go in a local skill.
-- Revise skills like code: when a run goes wrong, add the rule that names the missing command or
-  path.
+- For recurring failures, reproduce the mistake and prefer a check over another instruction.
 
 ## Enforce instead of instruct
 
-Every rule moved from prose into a check stops depending on the model. Prefer, in order:
+Specify the outcome, constraints and evidence needed for acceptance. Prescribe step order only
+when correctness, safety or reproducibility depends on it. Prefer enforcement in this order:
 
-1. Types, visibility, crate or package boundaries (`deny.toml` bans for forbidden edges).
-2. Lint configuration (`clippy.toml` `disallowed-methods`, custom lint rules).
+1. Types, visibility, module boundaries and dependency rules.
+2. Lint configuration for restricted imports, calls or project conventions.
 3. A test, or a test-support guard that fails loudly (for example on writes to real user dirs).
 4. A grep rule in the check script (forbidden files, stale names, generated-file drift).
 5. Git hooks (sign-off, lockfile sources) and agent hooks (a Claude `PreToolUse` hook to block a
@@ -144,9 +142,7 @@ Every rule moved from prose into a check stops depending on the model. Prefer, i
 
 ## Evaluate
 
-Measure only where wording matters a lot (text a product ships to models, a heavily used skill).
-Replay real past tasks at their pre-fix commit in a fresh worktree, same model and harness, several
-samples per variant, with and without the change. A case must fail on the old text and pass on the
-new one; add controls where the right action is ordinary work.
+For changes to these skills, use [the evaluation cases](references/evaluation.md) to check
+the generated files and compare agent behavior on the same tasks.
 
 Templates for every file: `references/templates.md`.

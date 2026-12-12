@@ -2,26 +2,24 @@
 
 ## Checkpoints
 
-Commit each coherent, green step as soon as it lands: a generator that works, a crate layer that
-builds and passes its tests, a feature end to end, a refactor, a doc or skill update. Small,
-reviewable commits beat one large one; never leave the tree red between commits.
+Commit each coherent, green step as soon as it lands. Keep features, refactors and guidance
+changes reviewable. Never leave the tree red between commits.
 
 Before committing:
 
 1. `scripts/check` passes.
 2. `git status --short` and `git diff --stat`: stage explicit paths only. Never sweep in unrelated
    files, scratch output or captures.
-3. The change meets the definition of done in `AGENTS.md`: user docs for anything users can see,
-   agent docs and skills, and roadmap status.
+3. Follow the root guide's verification and documentation rules. Update the roadmap if a tracked
+   milestone is complete.
 
-The `commit-msg` hook warns when a `feat` or `fix` commit changes `crates/` without touching
-`README.md` or `docs/`. Treat the warning as a question: add the docs, or be sure users cannot see
-the change.
+The `commit-msg` hook warns on a `feat` or `fix` without changes to `README.md` or `docs/`.
+Check whether users or downstream consumers need updated documentation.
 
 ## Messages
 
 - Conventional commits, imperative, at most 72 characters, no trailing period:
-  `feat(store): apply thread events by sequence`.
+  `feat(export): support CSV output`.
 - Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`.
 - Breaking changes are welcome. Mark them with `!` and add a `### Breaking changes` paragraph
   saying what breaks and how to migrate.
@@ -30,8 +28,8 @@ the change.
 ## Sign-off
 
 Every commit carries a DCO `Signed-off-by`. Enable the hooks once per clone with
-`git config core.hooksPath .githooks`: they add the sign-off and refuse a lockfile rewritten by a
-local tui-lipan patch. Never use `--no-verify` to get past them.
+`git config core.hooksPath .githooks`: they add the sign-off. Never bypass them with
+`--no-verify`.
 
 ## Safety
 
@@ -44,13 +42,9 @@ Work lands directly on `main` with checkpoint commits until the project moves to
 From then on:
 
 - Titles follow the commit rules; PRs are squash-merged.
-- The body follows `.github/PULL_REQUEST_TEMPLATE.md`.
-- **Every PR that changes what users see includes rozi captures** (before and after when
-  something changed, a short recording for motion), made with the `<project>-capture` skill.
-- Attach captures with `gh` itself: `gh pr create` and `gh pr comment` take
-  `--attach './shot.png#alt text'` (repeatable). A body reference like `![alt](./shot.png)` becomes
-  the uploaded file.
-- A PR that needs another project's unreleased change (a new tui-lipan version, for example) opens
+- Follow the repository's pull request template.
+- Include before and after captures for visual changes. Use a short recording for motion.
+- A PR that needs another project's unreleased change opens
   as a draft (`gh pr create --draft`) with one line above `## Summary`:
   `> **Blocked:** waits for <project> <version or PR link>.`
   Once that release ships, update the dependency, delete the line and run `gh pr ready`.
