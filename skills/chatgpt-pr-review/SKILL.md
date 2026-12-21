@@ -1,13 +1,16 @@
 ---
 name: chatgpt-pr-review
-description: Have ChatGPT review GitHub pull requests in the user's real browser through the browse extension - one chat per PR inside a pinned ChatGPT project, wait for every answer, report one list of findings and verdicts, keep tabs with findings open and re-review them in the same chat after fixes. Use when the user asks to review PRs with ChatGPT, "send PRs to ChatGPT", review all open PRs, or ask ChatGPT to re-review after fixes.
+description: Use only when the user explicitly asks to send GitHub PRs to ChatGPT for review or re-review in a separate browser chat. Ordinary review requests, PR links, and requests to review all open PRs do not qualify on their own.
 ---
 
 # chatgpt-pr-review
 
-ChatGPT (chatgpt.com, the user's logged-in Chromium) reviews PRs; you drive it with
-the `browse` MCP tools (`mcp__browse__execute`, `mcp__browse__tabs`, `mcp__browse__status`).
-Not terminal-browser: that is the `chatgpt-browser` skill.
+Run this workflow only when the user invokes `$chatgpt-pr-review` for a review or explicitly
+asks to have ChatGPT review the PRs in a separate chat. For "Please review <PR URL>" or
+"review all open PRs", review directly without opening ChatGPT or sending it anything.
+
+Use the `browse` MCP tools (`mcp__browse__execute`, `mcp__browse__tabs`, `mcp__browse__status`)
+to work in the user's logged-in Chromium session at chatgpt.com.
 
 ## Projects
 
