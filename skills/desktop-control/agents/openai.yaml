@@ -1,0 +1,4 @@
+interface:
+  display_name: "Linux Desktop Control"
+  short_description: "Operate local and remote Linux GUI windows safely"
+  default_prompt: "Use $desktop-control to inspect the requested Linux window and verify the result of each action."
