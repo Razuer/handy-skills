@@ -59,12 +59,6 @@ Report which checks ran, what they demonstrated and what remains unverified. If 
 with the task, say so and ask before departing from it.
 ````
 
-## CLAUDE.md
-
-```markdown
-@AGENTS.md
-```
-
 ## Nested AGENTS.md
 
 ````markdown

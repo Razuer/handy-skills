@@ -2,7 +2,7 @@
 name: agent-instructions
 description: >-
   Create, restructure, audit and maintain how a repository steers coding agents: root and nested
-  AGENTS.md, the CLAUDE.md adapter, .agents/instructions, project skills (SKILL.md), and the checks
+  AGENTS.md, .agents/instructions, project skills (SKILL.md), and the checks
   that replace prose rules. Use when writing or reviewing AGENTS.md, CLAUDE.md or a skill, when an
   agent repeated a mistake and a new rule seems needed, when agent docs grow long, drift, conflict
   or get ignored, or when asked how to make a repository agent-friendly.
@@ -103,13 +103,13 @@ when correctness, safety or reproducibility depends on it. Prefer enforcement in
 
 ## Cross-harness setup
 
-- Canonical: `AGENTS.md`, nested `AGENTS.md`, `.agents/skills/`.
-- `CLAUDE.md` containing only `@AGENTS.md`. Claude Code skips `AGENTS.md` whenever a `CLAUDE.md`
-  or `CLAUDE.local.md` exists, so the adapter keeps one personal file from hiding the team guide.
+- Use `AGENTS.md` for root and nested project instructions. Claude Code reads it directly by
+  default when no competing project instructions exist. Do not generate a `CLAUDE.md` wrapper.
+  When migrating an existing project, preserve any unique guidance before removing a wrapper.
 - `.claude/skills -> ../.agents/skills` so Claude discovers the skills. Claude's Edit and Write do
   not write through symlinks and Windows checkouts may break them: edit through `.agents/`.
-- Tool-specific notes live in that tool's own file (`.cursor/rules/*.mdc`, `CLAUDE.local.md`), never
-  in `AGENTS.md`.
+- Keep personal preferences in user settings. A project-level `CLAUDE.local.md` can prevent
+  Claude Code from loading `AGENTS.md` by default.
 - Loading rules per harness: `references/harnesses.md`.
 
 ## Maintain
@@ -132,8 +132,8 @@ when correctness, safety or reproducibility depends on it. Prefer enforcement in
 
 ## Audit an existing repository
 
-1. Run `python3 scripts/audit <repo>` from this skill's directory: sizes, the CLAUDE.md adapter,
-   broken links and paths, skill metadata, unrouted instruction files, skill copies that drifted.
+1. Run `python3 scripts/audit <repo>` from this skill's directory to check guide sizes, links,
+   paths, skill metadata, unrouted instructions and drift between skill copies.
 2. Read the root file and every file it routes to. Classify each paragraph with the placement
    table; mark lines that fail the two-question test.
 3. List duplicates and conflicts between files, and rules a check could enforce.

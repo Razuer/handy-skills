@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit a repository's agent instructions: sizes, adapters, links, skills, routing, drift.
+"""Audit a repository's agent instructions: sizes, links, skills, routing, drift.
 
 Usage: audit [repo]   (default: current directory). Exit 1 when an error is found.
 """
@@ -148,7 +148,6 @@ def main():
     repo = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     files = tracked_files(repo)
     root = repo / "AGENTS.md"
-    claude = repo / "CLAUDE.md"
 
     if not root.exists():
         report("ERROR", "AGENTS.md", "missing root AGENTS.md")
@@ -158,12 +157,6 @@ def main():
             report("ERROR", "AGENTS.md", f"{n} lines (keep under {ROOT_MAX}, aim for {ROOT_WARN})")
         elif n > ROOT_WARN:
             report("WARN", "AGENTS.md", f"{n} lines (aim for {ROOT_WARN})")
-        if claude.exists() and not claude.is_symlink():
-            if "@AGENTS.md" not in claude.read_text(errors="replace"):
-                report("WARN", "CLAUDE.md", "does not import @AGENTS.md: Claude Code skips AGENTS.md")
-        elif not claude.exists():
-            report("WARN", "CLAUDE.md", "missing; add one containing @AGENTS.md so a "
-                   "CLAUDE.local.md cannot hide AGENTS.md from Claude Code")
 
     nested = [f for f in files if f.name == "AGENTS.md" and f != root and f.exists()]
     agent_docs = [root] if root.exists() else []

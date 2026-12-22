@@ -17,7 +17,7 @@ differ from this skill. Use `agent-instructions` for the placement and maintenan
 ## Choose the scope
 
 For a single-purpose project, start with the implementation, a README, one check command and
-the root template through `## Verify the change`. Include the Claude adapter when applicable.
+the root `AGENTS.md` template through `## Verify the change`.
 Keep contracts next to their checks. A small project still needs verification for serious risks.
 
 Add structure when it solves a specific problem.
@@ -88,7 +88,7 @@ Include only routes to files you create. Keep the nested guide's architecture li
 
 | Source | Destination and adaptation |
 | --- | --- |
-| `AGENTS.md`, `CLAUDE.md` | Repository root |
+| `AGENTS.md` | Repository root |
 | `nested-AGENTS.md` | `<subsystem>/AGENTS.md` |
 | `instructions/*.md` | `.agents/instructions/` with real contracts, dependencies and doc paths |
 | `githooks/` | `.githooks/` for DCO sign-off and a documentation reminder |

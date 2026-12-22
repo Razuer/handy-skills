@@ -17,7 +17,6 @@ class GuidanceTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.repo = Path(temp.name)
-        self.write("CLAUDE.md", (TEMPLATES / "CLAUDE.md").read_text())
 
     def write(self, name, text=""):
         path = self.repo / name
@@ -26,6 +25,11 @@ class GuidanceTests(unittest.TestCase):
 
     def audit(self):
         return subprocess.check_output([sys.executable, AUDIT, self.repo], text=True)
+
+    def test_kickoff_uses_agents_md_alone(self):
+        self.assertFalse((TEMPLATES / "CLAUDE.md").exists())
+        self.write("AGENTS.md", "# Project")
+        self.assertIn("0 errors, 0 warnings", self.audit())
 
     def test_single_tool_needs_no_optional_guides(self):
         root = (TEMPLATES / "AGENTS.md").read_text().split("## Read before editing")[0]

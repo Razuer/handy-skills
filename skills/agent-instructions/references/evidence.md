@@ -42,8 +42,8 @@ numbers as direction, not law.
 
 - **Claude Code docs**: under 200 lines; leave out what the code shows; procedures to skills,
   area rules to scoped rules; a line repeatedly missed belongs in a hook.
-- **t3code** (`github.com/pingdotgg/t3code`): one 157-line `AGENTS.md` and a `CLAUDE.md` of
-  `@AGENTS.md`. It leads with what never to compromise, "the three ways to hurt yourself" and a
+- **t3code** (`github.com/pingdotgg/t3code`): a 157-line `AGENTS.md`.
+  It leads with what never to compromise, "the three ways to hurt yourself" and a
   "hit every surface" checklist. Area docs live in `docs/internals/` for humans and agents. Rules
   are enforced by about 40 custom lint rules, path-scoped review rules (`.coderabbit.config.ts`,
   `.macroscope/check-run-agents/`), and evals for model-facing text (`evals/`).

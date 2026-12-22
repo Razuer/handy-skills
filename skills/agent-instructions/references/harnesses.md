@@ -3,22 +3,22 @@
 Verified against each tool's documentation on 2026-12-11. Re-check before relying on a detail:
 these change often.
 
-## Claude Code (`code.claude.com/docs/en/memory`)
+## Claude Code
 
-- Loads managed, user (`~/.claude/CLAUDE.md`), project (`CLAUDE.md` or `.claude/CLAUDE.md`) and local
-  (`CLAUDE.local.md`) files. All are concatenated, not overridden; on conflict it may pick either.
-- Ancestor files of the working directory load at launch. Files in subdirectories load when Claude
-  reads, writes or edits a file there.
-- `AGENTS.md` (v2.1.277+) is read only when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md`
-  exists in or above the working directory. The `/config` setting "Project instructions" can load
-  both. Never read: `AGENTS.local.md`, `AGENTS.override.md`, anything under `.agents/`.
+- [Claude Code v2.1.277+](https://code.claude.com/docs/en/memory#agentsmd) reads `AGENTS.md`
+  directly by default. A project `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the
+  working directory or an ancestor takes precedence. User-level `~/.claude/CLAUDE.md` and
+  managed instructions still load alongside `AGENTS.md`.
+- At startup Claude loads applicable ancestor guides. Reading a file in a subdirectory can
+  load its `AGENTS.md` when no competing project file exists there. If a guide is missing,
+  check `/memory` and the Project instructions setting in `/config`.
 - `@path` imports expand inline (four hops at most); they organize but do not save context.
 - `.claude/rules/*.md` with `paths:` frontmatter load when a matching file is read or edited. No
   `AGENTS.md` equivalent.
 - Skills: `.claude/skills/` (project) and `~/.claude/skills/` (user). Name and description are always
   visible; the body loads on use.
 - Target under 200 lines per file. HTML comments are stripped before injection.
-- Hooks and permission rules are enforced; CLAUDE.md is only context.
+- Hooks and permission rules enforce restrictions. Project instructions supply context.
 
 ## Codex (`learn.chatgpt.com/docs/agent-configuration/agents-md`)
 

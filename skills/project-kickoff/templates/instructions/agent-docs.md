@@ -15,7 +15,7 @@ accurate, short and current. Stale guidance is worse than none.
 | How the system works and why | `dev/` (maintainer docs) |
 | A rule a tool can check | The check: types, lint, test, `scripts/check`, hook |
 
-`CLAUDE.md` contains only `@AGENTS.md`; `.claude/skills` links to `../.agents/skills`.
+For project skills, link `.claude/skills` to `../.agents/skills` so Claude discovers the same files.
 
 ## Keeping them current
 
