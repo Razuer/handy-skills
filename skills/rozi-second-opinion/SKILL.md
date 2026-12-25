@@ -1,10 +1,10 @@
 ---
 name: rozi-second-opinion
 description: >-
-  Get a fast cross-agent code review, architecture check, or debugging second opinion from another
-  coding agent (Codex, Claude Code, Antigravity...) in `rozi` without creating git worktrees. Use
-  when you want another model to challenge a diff, plan, or bug via `rozi agents ask` and Agent
-  conversations. Load the `rozi` skill too for command syntax.
+  Get a fast, read-only code review, plan critique, or debugging second opinion from another coding
+  agent in `rozi` without creating Git worktrees. Use when you want another model to challenge a
+  diff, log, or design in Agent conversations—not for parallel editing workstreams
+  (`rozi-orchestration`).
 ---
 
 # Cross-Agent Second Opinion with rozi

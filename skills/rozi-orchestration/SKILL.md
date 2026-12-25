@@ -1,12 +1,10 @@
 ---
 name: rozi-orchestration
 description: >-
-  Orchestrate several coding agents in rozi panes, sessions, or remote hosts to build a large piece
-  of work in parallel: splitting it into workstreams, worktrees, briefs, delegating with
-  `rozi agents ask` using handles and `--here`/`--session`/`--remote`/`--peer`, handling questions,
-  usage limits, and hand-offs, reviewing and merging. Use when the user asks you to coordinate,
-  delegate to, or run other agents (Claude Code, Codex, Antigravity...) in rozi, or to implement a
-  plan or roadmap with several agents. Load the `rozi` skill too for command syntax.
+  Build a large change in parallel with multiple coding agents in `rozi` using separate Git
+  worktrees: splitting a plan into workstreams, writing briefs, tracking a roster, managing master
+  layout, and reviewing/merging branches. Use only for multi-agent parallel implementation—not for
+  read-only reviews (`rozi-second-opinion`) or a single quick ask (`rozi`).
 ---
 
 # Orchestrating agents with rozi

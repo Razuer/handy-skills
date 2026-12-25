@@ -1,11 +1,9 @@
 ---
 name: rozi-remote
 description: >-
-  Work on remote machines through `rozi` without raw `ssh` subshells: control remote sessions
-  (`--remote <host> --session <name>`), manage remote Git worktrees, forward remote ports onto
-  `127.0.0.1`, and collaborate with agents across hosts via `--peer` and `--attach`. Use when
-  building, debugging, forwarding services, or delegating to agents on another machine with
-  `rozi`. Load the `rozi` skill too for command syntax.
+  Operate a remote machine through `rozi` instead of raw SSH: detached remote sessions, remote Git
+  worktrees, `127.0.0.1` port forwards, and cross-host/NAT agent messaging via peers and
+  attachments. Use whenever building, forwarding services, or running agents on another host.
 ---
 
 # Remote Development & Peer Agents with rozi

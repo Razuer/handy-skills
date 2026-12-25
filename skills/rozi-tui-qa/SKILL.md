@@ -1,11 +1,10 @@
 ---
 name: rozi-tui-qa
 description: >-
-  Headlessly test, verify, screenshot, or record any TUI, REPL, or interactive CLI inside an
-  isolated `rozi` session using deterministic waits, `--render spans`, `--render png`, and
-  `record` exports. Use when testing terminal UIs, checking colors/layout/cursor, reproducing
-  interactive bugs, or capturing terminal PNGs, videos, or casts for PRs. Load the `rozi` skill
-  too for command syntax.
+  Run systematic headless QA and capture evidence for any TUI, REPL, or interactive CLI in an
+  isolated sized `rozi` session: deterministic input waits, style/cursor span assertions, scaled
+  PNGs, and MP4/cast recordings. Use for multi-step UI verification or PR recordings—not for a
+  single quick capture (`rozi`) or developing `rozi` itself (`rozi-visual`).
 ---
 
 # TUI & CLI Visual QA with rozi

@@ -1,11 +1,10 @@
 ---
 name: rozi-dev-stack
 description: >-
-  Run and supervise multi-service dev stacks (API, frontend, database, watchers, live previews) in
-  titled `rozi` panes with deterministic readiness gates, crash detection, and targeted log triage
-  instead of opaque background shells. Use when developing full-stack apps, keeping servers or
-  watchers running beside work, or showing live previews. Load the `rozi` skill too for command
-  syntax.
+  Run and supervise a multi-service dev stack (API, frontend, database, watchers) in titled `rozi`
+  panes with startup readiness gates, crash subscriptions, and targeted log triage. Use for
+  coordinating multiple long-running services—not for a single preview or one-off command
+  (`rozi`).
 ---
 
 # Live Dev Stacks & Log Triage with rozi
