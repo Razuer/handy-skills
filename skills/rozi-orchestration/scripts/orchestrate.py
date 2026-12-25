@@ -165,6 +165,70 @@ def capture_pane_text(args: argparse.Namespace, pane_id: int) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
+def parse_caller_pane_id() -> int | None:
+    raw = os.environ.get("ROZI_PANE", "").strip()
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def find_caller_workspace(
+    layout_data: dict[str, Any], caller_pane: int
+) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    for ws in layout_data.get("workspaces", []):
+        for pane in ws.get("panes", []):
+            if pane.get("id") == caller_pane:
+                return ws, pane
+    return None
+
+
+def ensure_master_layout(args: argparse.Namespace) -> None:
+    """When opening workers in the orchestrator's workspace, switch it to master and promote self."""
+    if args.keep_layout or args.session or args.remote:
+        return
+    if args.direction or args.split_ratio is not None:
+        return
+    caller_pane = parse_caller_pane_id()
+    if caller_pane is None:
+        return
+
+    prefix = endpoint_prefix(args)
+    proc = run_rozi([*prefix, "layout", "get", "--format", "json"])
+    payload = parse_json_output(proc)
+    if proc.returncode != 0 or not payload or not payload.get("ok"):
+        return
+
+    found = find_caller_workspace(payload.get("data", {}), caller_pane)
+    if found is None:
+        return
+    ws, self_pane = found
+    ws_index = ws.get("index")
+    if ws_index is None or self_pane.get("floating"):
+        return
+    if args.workspace is not None and args.workspace != ws_index:
+        return
+
+    if ws.get("layout") != "master":
+        lproc = run_rozi([*prefix, "layout", "set", "--workspace", str(ws_index), "master", "--format", "json"])
+        if lproc.returncode != 0:
+            detail = lproc.stderr.strip() or lproc.stdout.strip()
+            print(f"warning: could not set workspace {ws_index} to master: {detail}", file=sys.stderr)
+            return
+
+    tiled = [p for p in ws.get("panes", []) if not p.get("floating") and p.get("order") is not None]
+    first = min(tiled, key=lambda p: p["order"], default=None)
+    if first is not None and first.get("id") != caller_pane:
+        sproc = run_rozi(
+            [*prefix, "pane", "swap", "--target", str(caller_pane), "--with", str(first["id"]), "--format", "json"]
+        )
+        if sproc.returncode != 0:
+            detail = sproc.stderr.strip() or sproc.stdout.strip()
+            print(f"warning: could not promote pane {caller_pane} to master: {detail}", file=sys.stderr)
+
+
 def cmd_spawn(args: argparse.Namespace) -> int:
     argv = list(args.argv)
     if argv and argv[0] == "--":
@@ -174,6 +238,7 @@ def cmd_spawn(args: argparse.Namespace) -> int:
 
     try:
         worktree, branch, unignored = resolve_worktree(args)
+        ensure_master_layout(args)
         pane_id = split_worker_pane(args, worktree, argv)
     except (ValueError, RuntimeError) as exc:
         return fail(str(exc))
@@ -472,6 +537,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--workspace", type=int, help="Workspace number (1-9)")
     sp.add_argument("--direction", choices=["right", "down"], help="Split direction (Dwindle)")
     sp.add_argument("--split-ratio", type=float, help="Split ratio 0.2..0.8 (Dwindle)")
+    sp.add_argument("--keep-layout", action="store_true", help="Do not switch the current workspace to master")
     sp.add_argument("--timeout", default="30s", help="Startup wait timeout (default: 30s)")
     sp.add_argument("--no-wait", action="store_true", help="Skip waiting for quiescent startup")
     sp.add_argument("--handoff", help="Expected hand-off file path to record in the roster")

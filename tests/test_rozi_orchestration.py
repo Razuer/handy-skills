@@ -60,6 +60,34 @@ if "worktrees" in args:
         print("Deleted local branch feat-a")
         raise SystemExit(0)
 
+if "layout" in args:
+    idx = args.index("layout")
+    sub = args[idx + 1]
+    if sub == "get":
+        print(json.dumps({
+            "ok": True,
+            "data": {
+                "workspaces": [
+                    {
+                        "index": 1,
+                        "layout": "master" if mode == "already-master" else "dwindle",
+                        "panes": [
+                            {"id": 1, "order": 0, "floating": False},
+                            {"id": 7, "order": 1, "floating": False},
+                        ],
+                    }
+                ]
+            },
+        }))
+        raise SystemExit(0)
+    if sub == "set":
+        print(json.dumps({"ok": True, "data": {"changed": True}}))
+        raise SystemExit(0)
+
+if "pane" in args and "swap" in args:
+    print(json.dumps({"ok": True, "data": {"changed": True}}))
+    raise SystemExit(0)
+
 if "split" in args:
     print(json.dumps({"ok": True, "data": {"id": 42, "accepted": True, "pty_ready": True}}))
     raise SystemExit(0)
@@ -128,11 +156,17 @@ class OrchestrateScriptTests(unittest.TestCase):
         self.log_path = self.root / "calls.jsonl"
         self.roster = self.root / "roster.json"
 
-    def run_cli(self, *args: str, mode: str = "ready") -> subprocess.CompletedProcess[str]:
+    def run_cli(
+        self, *args: str, mode: str = "ready", rozi_pane: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
         env["ROZI_BIN"] = str(self.fake_rozi)
         env["FAKE_ROZI_LOG"] = str(self.log_path)
         env["FAKE_ROZI_MODE"] = mode
+        if rozi_pane is None:
+            env.pop("ROZI_PANE", None)
+        else:
+            env["ROZI_PANE"] = rozi_pane
         return subprocess.run(
             [sys.executable, str(SCRIPT), *args],
             capture_output=True,
@@ -326,6 +360,64 @@ class OrchestrateScriptTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 1)
         self.assertIn("--remote requires --session", proc.stderr)
+
+    def test_spawn_in_same_workspace_sets_master_and_promotes_caller(self):
+        proc = self.run_cli(
+            "spawn",
+            "--workstream",
+            "worker-a",
+            "--branch",
+            "feat-a",
+            "--no-wait",
+            "--",
+            "codex",
+            rozi_pane="7",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        calls = self.calls()
+        verbs = [" ".join(c[1:3]) for c in calls]
+        self.assertIn("layout set", verbs)
+        self.assertIn("pane swap", verbs)
+        self.assertLess(verbs.index("layout set"), verbs.index("split --cwd"))
+        self.assertLess(verbs.index("pane swap"), verbs.index("split --cwd"))
+        swap_call = next(c for c in calls if "swap" in c)
+        self.assertIn("--target", swap_call)
+        self.assertEqual(swap_call[swap_call.index("--target") + 1], "7")
+        self.assertEqual(swap_call[swap_call.index("--with") + 1], "1")
+
+    def test_spawn_in_other_workspace_or_keep_layout_skips_master(self):
+        proc = self.run_cli(
+            "spawn",
+            "--workstream",
+            "worker-b",
+            "--branch",
+            "feat-a",
+            "--workspace",
+            "2",
+            "--no-wait",
+            "--",
+            "codex",
+            rozi_pane="7",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(any("layout" in c and "set" in c for c in self.calls()))
+        self.assertFalse(any("swap" in c for c in self.calls()))
+
+        self.log_path.unlink()
+        proc2 = self.run_cli(
+            "spawn",
+            "--workstream",
+            "worker-c",
+            "--branch",
+            "feat-a",
+            "--keep-layout",
+            "--no-wait",
+            "--",
+            "codex",
+            rozi_pane="7",
+        )
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        self.assertFalse(any("layout" in c for c in self.calls()))
 
 
 if __name__ == "__main__":
