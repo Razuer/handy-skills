@@ -339,7 +339,7 @@ def cmd_cleanup(args: argparse.Namespace) -> int:
         return fail(rproc.stderr.strip() or rproc.stdout.strip() or "worktrees remove failed")
 
     if args.roster and args.workstream:
-        upsert_roster_entry(args.roster, args.workstream, {"status": "cleaned"})
+        upsert_roster_entry(args.roster, args.workstream, {"status": "cleaned", "state": "cleaned"})
 
     out = {
         "checkout": checkout,
@@ -363,14 +363,21 @@ def cmd_roster_show(args: argparse.Namespace) -> int:
     if not rows:
         print("(no workstreams)")
         return 0
-    header = f"{'WORKSTREAM':<18} {'HANDLE':<14} {'STATE':<12} {'REQUEST':<12} {'BRANCH'}"
-    print(header)
+    table: list[tuple[str, str, str, str, str]] = [
+        ("WORKSTREAM", "HANDLE", "STATE", "REQUEST", "BRANCH")
+    ]
     for name, info in sorted(rows.items()):
         handle = f"rozi:{info['handle']}" if info.get("handle") else f"pane:{info.get('pane', '-')}"
-        state = info.get("state") or info.get("status") or "-"
+        state = "cleaned" if info.get("status") == "cleaned" else (info.get("state") or info.get("status") or "-")
         req = info.get("request_id") or "-"
         branch = info.get("branch") or "-"
-        print(f"{name:<18} {handle:<14} {state:<12} {req:<12} {branch}")
+        table.append((name, handle, state, req, branch))
+    widths = [max(len(row[i]) for row in table) for i in range(4)]
+    for row in table:
+        print(
+            f"{row[0]:<{widths[0]}}  {row[1]:<{widths[1]}}  "
+            f"{row[2]:<{widths[2]}}  {row[3]:<{widths[3]}}  {row[4]}"
+        )
     return 0
 
 
@@ -425,6 +432,11 @@ def cmd_roster_refresh(args: argparse.Namespace) -> int:
             info["native_session"] = live.get("native_session", info.get("native_session"))
             info["state"] = live.get("state")
             info["blocker"] = live.get("blocker")
+            if live.get("blocker") is None:
+                info.pop("error", None)
+                info.pop("error_code", None)
+                if info.get("status") in {"blocked", "wait-failed", "starting"}:
+                    info["status"] = "ready"
         info["updated_at"] = utc_now()
 
     save_roster(args.file, roster)

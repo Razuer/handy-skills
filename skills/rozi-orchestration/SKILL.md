@@ -113,7 +113,7 @@ Start each CLI so it can answer requests without stopping on approvals:
 | --- | --- |
 | Codex | Start it in the worktree; a Codex started elsewhere cannot write there. Its `workspace-write` sandbox blocks `rozi agents reply` (the socket counts as network): pass `-c sandbox_workspace_write.network_access=true`, or `--dangerously-bypass-approvals-and-sandbox` when the user allows it. Never press Ctrl-C twice: the second one exits Codex. (Rozi automatically strips `CODEX_CI`/`NO_COLOR` overrides when a Codex pane spawns workers.) |
 | Claude Code | Needs `Bash(rozi agents:*)` allowed, or every reply waits on an approval. |
-| agy | See the sub-agent rule in [Brief](#brief). |
+| agy | Pass `--mode auto` (when allowed) so `rozi agents reply` runs without pausing for shell approval; see the sub-agent quota rule in [Brief](#brief). |
 
 - **One fresh agent session per workstream.** Reusing a long session for new work burns usage.
   Reuse it only for follow-ups on its own just-finished work.

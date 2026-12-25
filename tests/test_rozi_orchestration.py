@@ -202,6 +202,14 @@ class OrchestrateScriptTests(unittest.TestCase):
         self.assertEqual(roster["workstreams"]["ui"]["status"], "blocked")
         self.assertNotIn("screen", roster["workstreams"]["ui"])
 
+        # Refreshing once unblocked clears stale error fields and marks status ready.
+        ref = self.run_cli("roster", "refresh", str(self.roster), mode="ready")
+        self.assertEqual(ref.returncode, 0, ref.stderr)
+        after = json.loads(self.roster.read_text(encoding="utf-8"))
+        self.assertEqual(after["workstreams"]["ui"]["status"], "ready")
+        self.assertNotIn("error", after["workstreams"]["ui"])
+        self.assertNotIn("error_code", after["workstreams"]["ui"])
+
     def test_spawn_excludes_unignored_worktree_when_requested(self):
         proc = self.run_cli(
             "spawn",
@@ -293,6 +301,10 @@ class OrchestrateScriptTests(unittest.TestCase):
 
         roster = json.loads(self.roster.read_text(encoding="utf-8"))
         self.assertEqual(roster["workstreams"]["parser"]["status"], "cleaned")
+        self.assertEqual(roster["workstreams"]["parser"]["state"], "cleaned")
+        shown = self.run_cli("roster", "show", str(self.roster))
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertIn("cleaned", shown.stdout)
 
     def test_cleanup_refuses_live_lock_without_flag(self):
         proc = self.run_cli("cleanup", "feat-a", mode="live-lock")
