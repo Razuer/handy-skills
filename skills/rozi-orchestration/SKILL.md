@@ -1,11 +1,12 @@
 ---
 name: rozi-orchestration
 description: >-
-  Orchestrate several coding agents in rozi panes to build a large piece of work in parallel:
-  splitting it into workstreams, worktrees, briefs, delegating with `rozi agents ask`, handling
-  questions and hand-offs, reviewing and merging. Use when the user asks you to coordinate, delegate
-  to, or run other agents (Claude Code, Codex, Antigravity...) in rozi, or to implement a plan or
-  roadmap with several agents. Load the `rozi` skill too for command syntax.
+  Orchestrate several coding agents in rozi panes, sessions, or remote hosts to build a large piece
+  of work in parallel: splitting it into workstreams, worktrees, briefs, delegating with
+  `rozi agents ask` using handles and `--here`/`--session`/`--remote`/`--peer`, handling questions,
+  usage limits, and hand-offs, reviewing and merging. Use when the user asks you to coordinate,
+  delegate to, or run other agents (Claude Code, Codex, Antigravity...) in rozi, or to implement a
+  plan or roadmap with several agents. Load the `rozi` skill too for command syntax.
 ---
 
 # Orchestrating agents with rozi
@@ -14,8 +15,8 @@ You plan, brief, review and merge. The agents build. Command syntax, startup pro
 states and request details are in the `rozi` skill; this one covers running a team.
 
 Your own context is the scarcest resource: every screen you read and every poll you make costs
-tokens. Wait on background commands, read hand-off files, and look at a screen only when something
-fails.
+tokens. Wait on background commands, read replies and hand-off files, and look at a screen only
+when something fails.
 
 ## Plan
 
@@ -26,113 +27,202 @@ fails.
 3. Give every workstream its own **git worktree** cut from a fresh base, never a branch switch in
    the shared checkout (other agents may be using it):
    `git fetch && rozi worktrees create <branch> --base origin/<main> --format json`.
-   Sibling repositories are then at different relative paths, so use **absolute paths** in briefs.
-4. Give every worktree its **own build output** (for Cargo, its own `CARGO_TARGET_DIR`). Worktrees
-   that share one overwrite each other's test binaries, and tests then quietly run another
-   worktree's code.
+   If an in-repo worktree directory reports `unignored`, run `rozi worktrees exclude` so `git add`
+   never picks up sibling checkouts. Sibling repositories are at different relative paths, so use
+   **absolute paths** in briefs.
+4. Give every worktree its **own build output** when the toolchain shares a mutable artifact
+   directory (for example `CARGO_TARGET_DIR` for Cargo). Worktrees that share one overwrite each
+   other's test binaries, and tests then quietly run another worktree's code.
 5. Match the agent to the work and spread it across accounts: the strongest model for design,
    tricky code and review; a cheaper one (such as Codex) for well-scoped implementation. Agents of
    one kind share one account's usage limit.
+6. Choose **where workers run**:
+   - **Panes in your session** (default): launch with `rozi --here split` (optionally onto a
+     dedicated `--workspace <N>`). Handles, pane marks (`Codex 2 →2 ←1`), hand-off light, and
+     **Agent conversations** stay in one view.
+   - **Other sessions or remote hosts**: target them with `--session <name>`,
+     `--remote <host> --session <name>`, or `--peer <peer> --session <name>` (trusted peers /
+     reverse peer bridges behind NAT). Outgoing conversations still appear in your session's
+     **Agent conversations** view.
 
 ## Brief
 
-Write briefs to files and send the agent the path. Keep one shared brief for the rules every agent
-follows, plus one short file per workstream:
+Keep briefs, hand-off files, and a **`roster.json`** in one **shared orchestration directory
+outside the worktrees** (not untracked inside each worktree, so workers never commit them and
+`rozi worktrees remove` stays clean). The roster maps each workstream to its branch, worktree,
+pane, handle, `ref`, `native_session`, and active `request_id`, so coordination survives
+`/compact`, restarts, or hand-offs. Keep one shared brief for rules every agent follows, plus one
+short file per workstream.
+
+- For **local** workers, send the brief file path in the request.
+- For **remote or peer** workers, local paths do not exist on their host: send briefs with
+  `agents ask --stdin` (up to 64 KiB; over 4 KiB arrives as first line + `rozi agents request <ID>`)
+  or `--attach <file>` (up to 16 files of 16 MiB, copied to the remote host automatically).
+
+Include in every brief:
 
 - Where to work (worktree path, build dir) and what not to touch (main checkout, other worktrees,
   shared files).
 - The goal, the contracts it must honor, and what other agents are doing at the same time.
-- What "done" means: tests, **docs and committed screenshots**, checks green, rebased on main.
-- Write the **hand-off to a file** (`<worktree>/HANDOFF.md`, uncommitted) and reply with its path
-  and a summary. A screen scrolls away and `agents response` is often empty; a file survives.
+- What "done" means: tests, **docs and captures/screenshots when UI or user-facing behavior
+  changes**, project checks green, rebased on main.
+- **Reply with a self-contained summary** via `rozi agents reply` (it renders as Markdown in
+  **Agent conversations** and is what your `ask --wait` receives), and write the detailed hand-off
+  to `<orchestration-dir>/handoffs/<workstream>.md` (durable across session restarts).
 - Never push, tag, release or touch the user's live data or rozi session. Test in a detached
-  session it creates (`--no-resurrect`).
-- How to reach you: `rozi agents ask --target <your pane> --format text -- '<question>'`, and to
-  answer with `rozi agents reply`.
-- For Antigravity (`agy`): **no sub-agents**. Each agy pane otherwise fans out into 4-6 of them
-  and drains the shared Gemini quota in minutes. Run at most 2-3 agy panes at once.
+  session it creates (`rozi sessions new <name> --detach --no-resurrect`).
+- How to reach you mid-task: for same-session workers,
+  `rozi --here agents ask --target <your handle> --wait --timeout 15m --format text -- '<question>'`.
+  For cross-session or peer asks, Rozi already embeds the exact write-back command (`from_address`)
+  in the delivered message.
+- Mention other agents as `rozi:<handle>` (such as `rozi:codex-2`) so panes link them directly.
+- For Antigravity (`agy`): **no sub-agents**. Each agy pane otherwise fans out into 4–6 of them
+  and drains the shared Gemini quota in minutes. Run at most 2–3 agy panes at once.
 
 ## Delegate
 
-**Launch** each agent in its own pane, inside its worktree, with no shell in between:
-`rozi split --cwd <worktree> --argv <cli> <args...>`. Never type the launch command into a shell
-pane with `send-keys`: it lands in the user's shell history. If `split` says not-controller, your
-`ROZI_SOCKET` may be stale after a UI restart: pass `--socket` with the live UI socket.
+Use `scripts/orchestrate.py` (relative to this skill directory) to collapse the repetitive
+worktree + launch + startup-wait + roster-record steps into one call, or run the `rozi` commands
+directly:
+
+```bash
+python3 scripts/orchestrate.py spawn \
+  --workstream parser --branch feat/parser --base origin/main \
+  --workspace 2 --roster <orch-dir>/roster.json \
+  -- codex -c sandbox_workspace_write.network_access=true
+```
+
+`spawn` creates the worktree (pass `--worktree <path>` to reuse one, `--exclude-unignored` to add
+an in-repo worktree dir to `.git/info/exclude`), launches the CLI with `rozi --here split` (or
+`--session` / `--remote`), waits up to `--timeout` (`30s`) for `quiescent`, records `pane`,
+`handle`, `ref`, and `native_session` in `roster.json`, and returns JSON. On `agent-blocked` (exit
+2), it also prints the captured screen so you can inspect a trust prompt immediately.
+
+When launching manually, **launch** each local worker in its own pane, inside its worktree, with no
+shell in between:
+`rozi --here split --cwd <worktree> --title <workstream> [--workspace <N>] --argv <cli> <args...>`.
+Always pass `--here` so splits target your verified session even if the user switched sessions in
+the UI; `--here` also recovers from a restarted UI, prefers the local layout controller, and relays
+splits to a remote controller over SSH. Never type the launch command into a shell pane with
+`send-keys` (it lands in shell history). Treat `not-controller` as final (a follower, guest or
+read-only controller, or older rozi holds control).
 
 Start each CLI so it can answer requests without stopping on approvals:
 
 | Agent | Flags and setup |
 | --- | --- |
-| Codex | Start it in the worktree; a Codex started elsewhere cannot write there. Its `workspace-write` sandbox blocks `rozi agents reply` (the socket counts as network): pass `-c sandbox_workspace_write.network_access=true`, or `--dangerously-bypass-approvals-and-sandbox` when the user allows it. Never press Ctrl-C twice: the second one exits Codex. |
+| Codex | Start it in the worktree; a Codex started elsewhere cannot write there. Its `workspace-write` sandbox blocks `rozi agents reply` (the socket counts as network): pass `-c sandbox_workspace_write.network_access=true`, or `--dangerously-bypass-approvals-and-sandbox` when the user allows it. Never press Ctrl-C twice: the second one exits Codex. (Rozi automatically strips `CODEX_CI`/`NO_COLOR` overrides when a Codex pane spawns workers.) |
 | Claude Code | Needs `Bash(rozi agents:*)` allowed, or every reply waits on an approval. |
 | agy | See the sub-agent rule in [Brief](#brief). |
 
-- **One fresh agent session per workstream.** Reusing a long session for new work burns usage. Reuse
-  it only for follow-ups on its own just-finished work. Prefer a fresh agent with a written brief
-  over resuming an old one whose context is not really needed.
-- A new agent, most often in a new worktree, may open on a trust or sign-in prompt. **Check each new
-  pane** with a short wait, one at a time: `rozi agents wait --target <pane> --until quiescent
-  --timeout 30s`, and handle a prompt as the `rozi` skill says. Accept only trust in the worktree
-  you created; leave sign-ins and reviews of hooks, plugins or MCP servers to the user.
+- **One fresh agent session per workstream.** Reusing a long session for new work burns usage.
+  Reuse it only for follow-ups on its own just-finished work.
+- **Check startup prompts and record handles.** A new agent in a new worktree may open on a trust
+  or sign-in prompt. Check each new pane one at a time with a short wait:
+  `rozi --here agents wait --target <pane> --until quiescent --timeout 30s`, and handle prompts as
+  the `rozi` skill says (approve folder trust only for the worktree you created; never approve
+  hooks, plugins, MCP servers or sign-ins; note Claude defaults to `No, exit` and Codex's `Trust
+  all and continue` runs hooks unsandboxed).
+- Once ready, read each worker's **`handle`** and **`ref`** via
+  `rozi --here agents get --target <pane> --format json` (or `agents list --format json`). Address
+  workers by **handle** (`--target codex-2`) or `--ref '<json>'` from then on—never raw pane IDs,
+  which silently hit replacement agents if one exits. Use `--ref` when a pane hosts multiple
+  published conversations (`claude-rozi-sessions`, `codex-rozi-sessions`, OpenCode).
+- **If you were triggered by an `agents ask`**, run
+  `rozi agents reply <incoming-id> --format text --later` before ending your turn to wait on
+  workers, or ending your turn will answer your caller with your terminal. If you owe more than one
+  request, pass `--for <incoming-id>` on each worker ask.
 - Send each workstream as **one background request** and end your turn:
-  `rozi agents ask --target <pane> --wait --require-reply --timeout 120m --format text -- 'Read <brief> and do it. Write your hand-off to <file> and reply with its path and a summary.'`
-  On timeout, `rozi agents await <id> --timeout 120m` again; never ask twice. Lost ids:
-  `rozi agents requests --outgoing`.
-- An `ask --wait` that fails with `agent-blocked` is still queued: answer the prompt, then `await`
-  its id.
+  `rozi --here agents ask --target <handle> --wait --require-reply --timeout 30m --format text -- 'Read <brief> and implement it. Write your hand-off to <file> and reply with its path and a summary.'`
+  Record the printed request ID with
+  `python3 scripts/orchestrate.py roster update <orch-dir>/roster.json <workstream> --request-id <id> --status dispatched`.
+  Use moderate timeouts (`30m`) and re-await on timeout with
+  `rozi --here agents await <id> --require-reply --timeout 30m`; never ask twice. Lost IDs:
+  `rozi --here agents requests --outgoing`.
+- An `ask --wait` that fails with `agent-blocked` leaves the request queued: resolve a safe trust
+  prompt (or wait for a usage-limit reset), then `await <id>`.
 
 ## While they work
 
-- **Exit 4** from a background `ask --wait` or `await`: the agent asked you something. Read it with
-  `rozi agents request <id>`, answer with `rozi agents reply <id> --format text --stdin`, then
-  `rozi agents await <original id>` again.
-- **Exit 3** (`--require-reply`): the turn ended without a reply, so stdout is only its last
-  message or screen. Read its hand-off file or `rozi agents read --target <pane> --scrollback 200`
-  before deciding it is done.
-- Requests reach a busy agent only when it stops; `queued` with "the agent is working" is normal.
-  **Do not cancel** a request just because it looks stuck: check the agent's screen first.
-- If a request is lost (agent restarted), watch the pane instead:
-  `rozi agents wait --target <pane> --until quiescent --timeout 120m`, then read its hand-off,
-  screen or branch, and ask for the reply as a new request.
-- **Usage limits** keep the agent's context and its queued request. When the limit resets, send
-  "the limit has reset, continue where you left off" (`agents prompt --allow-working` if needed),
-  or give the work to another agent if it cannot wait.
-- **Broadcast** news that affects others ("main moved, rebase") with `ask --no-reply`; it needs no
-  answer and waits for the agent's turn to end. Add `--now` for an addendum the agent must see
-  mid-turn. Send logs or screenshots with `--attach <file>`, long text with `--stdin`.
+- **Exit 4** from `ask --wait` or `await`: the worker asked you something. Read it with
+  `rozi --here agents request <id>`, answer with `rozi --here agents reply <id> --format text --stdin`,
+  then `rozi --here agents await <original id> --require-reply --timeout 30m` again.
+- **Exit 3** (`--require-reply`): the turn ended without `agents reply`, so stdout is only its last
+  message or terminal/alternate-screen capture. Read its hand-off file or
+  `rozi --here agents read --target <handle> --scrollback 200` before deciding it is done.
+- **Queued is normal:** requests reach a busy agent once it stops; check the screen before
+  cancelling. Refresh live states into your roster with
+  `python3 scripts/orchestrate.py roster refresh <orch-dir>/roster.json`, or use
+  `rozi agents list --all --format json` to inspect agents across sessions and connected hosts.
+- **Restarts:** an agent restart in the same pane keeps an active request open when its native
+  conversation is known—resuming lets it reply to the original ID. Only a **session server
+  restart** (or exit without a known conversation) drops requests; then watch with
+  `rozi --here agents wait --target <pane> --until quiescent --timeout 30m`, inspect the hand-off
+  or branch, and send a fresh request if needed.
+- **Usage limits:** `wait`, `ask --wait` and `await` fail fast with `agent-blocked` naming the
+  reset time. Rozi lifts the limit automatically at reset and delivers **queued** requests; only an
+  **active** request that hit the limit mid-turn needs a follow-up ask or `agents prompt` after
+  reset—or reassign the work to an agent on another account.
+- **Broadcasts and steering:** send non-blocking updates ("main moved, rebase") with
+  `ask --no-reply`; Rozi batches waiting messages into one turn and auto-delivers them mid-turn
+  after five minutes on agents with `follow_ups` (Claude Code, Codex, Antigravity). Add `--now` to
+  steer immediately mid-turn (refused with `agent-blocked` during a dialog, or `conflict` while
+  typing or after four mid-turn requests). Send logs or screenshots with `--attach <file>`, long
+  text with `--stdin`, and cross-session follow-ups with `--follows <id>`.
 
 ## Review and merge
 
 For each hand-off, before merging:
 
-1. Branch is based on current main, worktree clean, the project's full check passes **in a build
-   dir no other worktree uses**.
-2. Read the diff for rule breaks the agent may have missed (dependency placement, layer
+1. Branch is based on current main, worktree clean, the project's full check passes **in an
+   isolated build directory** (when the toolchain shares mutable build state).
+2. Read the diff for rule breaks the agent may have missed (dependency placement, module
    boundaries, stale versions, stubs).
 3. **Read the docs diff** against the project's documentation rules, not only the code.
-4. **Look at the screenshots yourself.** Ask for live checks where tests cannot reach.
+4. **Inspect visual captures/screenshots yourself** when UI or user-facing output changed. Ask for
+   live checks where automated tests cannot reach.
 5. Fast-forward merge to keep main linear and green. Land small foundation commits early
    (cherry-pick) when others depend on them.
-6. Send follow-up fixes back to the same agent; give new work to a fresh session. Hand a large
-   review to a fresh reviewer agent rather than reading every line yourself.
+6. Send follow-up fixes back to the same agent (same handle/conversation); give new work to a fresh
+   session. Hand a large review to a fresh reviewer agent rather than reading every line yourself.
 
 ## Keep or close panes
 
 The author of a piece of work is the cheapest agent to fix it: it knows the code and its own
 choices. Review findings, CI failures, conflicts and PR comments come back after the hand-off, so
-keep its pane until the work has **merged** (or been dropped). A reviewer that may recheck stays too.
+keep its pane until the work has **merged** (or been dropped). A reviewer that may recheck stays
+too.
 
 - Close a pane only when its work merged or was abandoned and nothing it built is under review.
-- If a pane must go earlier, record its conversation first: `rozi agents get --target <pane>
-  --format json` gives `native_session`. Resume it in the same worktree, such as `rozi split
-  --cwd <worktree> --argv claude --resume <session>` or `codex resume <session>`, instead of
-  briefing a fresh agent from scratch.
+- If a pane must go earlier, record its `native_session` first via
+  `rozi --here agents get --target <handle> --format json`, and resume it in the same worktree
+  later instead of briefing a fresh agent from scratch:
+  - Claude Code: `claude --resume <session>` (or `claude attach <short_session>` if still running
+    in the background)
+  - Codex: `codex resume <session>` (or `codex resume --no-daemon <session>` when relying on
+    startup hooks)
+  - Antigravity: `agy --conversation <session>`
 
-Before removing a merged worktree (`rozi worktrees remove <branch> --delete-branch local`), keep
-anything worth having that is not committed, such as the hand-off and ignored captures. Leave
-releases, pushes and PRs to the user unless they ask.
+Before removing a merged worktree, save anything uncommitted worth keeping and remove any leftover
+untracked files inside the worktree (`rozi worktrees remove` skips standard build/cache dirs like
+`target/` and `node_modules/`, not custom files). Then run:
+
+```bash
+python3 scripts/orchestrate.py cleanup --roster <orch-dir>/roster.json --workstream parser --close-pane
+```
+
+`cleanup` automatically unlocks **stale** locks (and refuses live locks unless `--unlock-live` is
+passed), optionally closes the recorded pane, removes the worktree with `--delete-branch local`,
+and marks the roster entry `cleaned`. If cleaning up manually, inspect `lock` in
+`rozi worktrees list --format json`, run `rozi worktrees unlock <checkout>` for stale/unused locks
+first (`rozi worktrees remove` refuses every locked checkout), then run
+`rozi worktrees remove <branch> --delete-branch local`.
+
+Leave releases, pushes and PRs to the user unless they ask.
 
 ## Report
 
-Tell the user what landed, what is running, what was not verified, and which decisions are theirs.
-Keep a running list of polish items for a final integration pass by a fresh agent.
+Mention agents as `rozi:<handle>` and cite key request IDs (`rq_…`) so the user can Ctrl+click
+straight to panes or **Agent conversations**. Report what landed, what is running, what was not
+verified, and which decisions are theirs. Keep a running list of polish items for a final
+integration pass by a fresh agent.

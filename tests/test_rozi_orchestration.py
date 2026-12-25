@@ -1,0 +1,320 @@
+"""Unit tests for skills/rozi-orchestration/scripts/orchestrate.py."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "skills/rozi-orchestration/scripts/orchestrate.py"
+
+
+FAKE_ROZI = """#!/usr/bin/env python3
+import json
+import os
+import sys
+from pathlib import Path
+
+log_path = Path(os.environ["FAKE_ROZI_LOG"])
+with log_path.open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(sys.argv[1:]) + "\\n")
+
+mode = os.environ.get("FAKE_ROZI_MODE", "ready")
+args = sys.argv[1:]
+
+if "worktrees" in args:
+    idx = args.index("worktrees")
+    sub = args[idx + 1]
+    if sub == "create":
+        branch = args[idx + 2]
+        out = {"worktree": {"path": f"/tmp/wt/{branch}", "branch": branch}}
+        if mode == "unignored":
+            out["unignored"] = ".worktrees"
+        print(json.dumps(out))
+        raise SystemExit(0)
+    if sub == "exclude":
+        print(".worktrees/ is excluded in .git/info/exclude")
+        raise SystemExit(0)
+    if sub == "list":
+        lock = None
+        if mode == "stale-lock":
+            lock = {"reason": "pid 99999", "stale": True}
+        elif mode == "live-lock":
+            lock = {"reason": "pid 1234", "stale": False}
+        print(json.dumps({
+            "worktrees": [
+                {"path": "/tmp/repo", "branch": "main", "linked": False, "lock": None},
+                {"path": "/tmp/wt/feat-a", "branch": "feat-a", "linked": True, "lock": lock},
+            ]
+        }))
+        raise SystemExit(0)
+    if sub == "unlock":
+        raise SystemExit(0)
+    if sub == "remove":
+        print("Deleted local branch feat-a")
+        raise SystemExit(0)
+
+if "split" in args:
+    print(json.dumps({"ok": True, "data": {"id": 42, "accepted": True, "pty_ready": True}}))
+    raise SystemExit(0)
+
+if "pane" in args and "close" in args:
+    print(json.dumps({"ok": True, "data": {"closed": True}}))
+    raise SystemExit(0)
+
+if "capture-pane" in args:
+    print("Do you trust the contents of this directory?\\n> Yes, trust")
+    raise SystemExit(0)
+
+if "agents" in args:
+    idx = args.index("agents")
+    sub = args[idx + 1]
+    if sub == "wait":
+        if mode == "blocked":
+            print(json.dumps({"ok": False, "code": "agent-blocked", "error": "trust prompt"}))
+            raise SystemExit(1)
+        print(json.dumps({"ok": True, "data": {"state": "idle"}}))
+        raise SystemExit(0)
+    if sub == "get":
+        print(json.dumps({
+            "ok": True,
+            "data": {
+                "agent": "codex",
+                "handle": "codex-7",
+                "native_session": "sess-xyz",
+                "pane": 42,
+                "state": "blocked" if mode == "blocked" else "idle",
+                "blocker": {"kind": "trust", "reset": None} if mode == "blocked" else None,
+                "ref": {"pane": {"pane_id": 42, "generation": 1, "session_instance": "abc"}, "incarnation": 1},
+            },
+        }))
+        raise SystemExit(0)
+    if sub == "list":
+        print(json.dumps({
+            "ok": True,
+            "data": [
+                {
+                    "agent": "codex",
+                    "handle": "codex-7",
+                    "native_session": "sess-xyz",
+                    "pane": 42,
+                    "state": "working",
+                    "blocker": None,
+                    "ref": {"pane": {"pane_id": 42, "generation": 1, "session_instance": "abc"}, "incarnation": 1},
+                }
+            ],
+        }))
+        raise SystemExit(0)
+
+print(f"unhandled fake rozi args: {args}", file=sys.stderr)
+raise SystemExit(1)
+"""
+
+
+class OrchestrateScriptTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.fake_rozi = self.root / "rozi"
+        self.fake_rozi.write_text(FAKE_ROZI, encoding="utf-8")
+        self.fake_rozi.chmod(self.fake_rozi.stat().st_mode | stat.S_IEXEC)
+        self.log_path = self.root / "calls.jsonl"
+        self.roster = self.root / "roster.json"
+
+    def run_cli(self, *args: str, mode: str = "ready") -> subprocess.CompletedProcess[str]:
+        env = os.environ.copy()
+        env["ROZI_BIN"] = str(self.fake_rozi)
+        env["FAKE_ROZI_LOG"] = str(self.log_path)
+        env["FAKE_ROZI_MODE"] = mode
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *args],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+
+    def calls(self) -> list[list[str]]:
+        if not self.log_path.exists():
+            return []
+        return [json.loads(line) for line in self.log_path.read_text(encoding="utf-8").splitlines()]
+
+    def test_spawn_creates_worktree_splits_and_records_roster(self):
+        proc = self.run_cli(
+            "spawn",
+            "--workstream",
+            "parser",
+            "--branch",
+            "feat-a",
+            "--base",
+            "origin/main",
+            "--workspace",
+            "2",
+            "--roster",
+            str(self.roster),
+            "--",
+            "codex",
+            "-c",
+            "sandbox_workspace_write.network_access=true",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["handle"], "codex-7")
+        self.assertEqual(data["pane"], 42)
+        self.assertEqual(data["worktree"], "/tmp/wt/feat-a")
+        self.assertEqual(data["status"], "ready")
+
+        roster = json.loads(self.roster.read_text(encoding="utf-8"))
+        self.assertEqual(roster["workstreams"]["parser"]["native_session"], "sess-xyz")
+
+        calls = self.calls()
+        self.assertIn("--here", calls[1])
+        self.assertIn("split", calls[1])
+        self.assertIn("--workspace", calls[1])
+
+    def test_spawn_blocked_returns_screen_and_exit_2(self):
+        proc = self.run_cli(
+            "spawn",
+            "--workstream",
+            "ui",
+            "--branch",
+            "feat-a",
+            "--roster",
+            str(self.roster),
+            "--",
+            "claude",
+            mode="blocked",
+        )
+        self.assertEqual(proc.returncode, 2)
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["status"], "blocked")
+        self.assertEqual(data["error_code"], "agent-blocked")
+        self.assertIn("Do you trust", data["screen"])
+
+        roster = json.loads(self.roster.read_text(encoding="utf-8"))
+        self.assertEqual(roster["workstreams"]["ui"]["status"], "blocked")
+        self.assertNotIn("screen", roster["workstreams"]["ui"])
+
+    def test_spawn_excludes_unignored_worktree_when_requested(self):
+        proc = self.run_cli(
+            "spawn",
+            "--workstream",
+            "docs",
+            "--branch",
+            "feat-a",
+            "--exclude-unignored",
+            "--no-wait",
+            "--",
+            "claude",
+            mode="unignored",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(any("exclude" in call for call in self.calls()))
+
+    def test_roster_update_refresh_and_show(self):
+        self.run_cli(
+            "spawn",
+            "--workstream",
+            "parser",
+            "--branch",
+            "feat-a",
+            "--roster",
+            str(self.roster),
+            "--",
+            "codex",
+        )
+        upd = self.run_cli(
+            "roster",
+            "update",
+            str(self.roster),
+            "parser",
+            "--request-id",
+            "rq_123456",
+            "--status",
+            "dispatched",
+        )
+        self.assertEqual(upd.returncode, 0, upd.stderr)
+
+        # Add a remote workstream to ensure local refresh does not clobber it.
+        roster = json.loads(self.roster.read_text(encoding="utf-8"))
+        roster["workstreams"]["remote-ws"] = {
+            "handle": "claude-1",
+            "session": "backend",
+            "remote": "workbox",
+            "state": "idle",
+        }
+        self.roster.write_text(json.dumps(roster), encoding="utf-8")
+
+        ref = self.run_cli("roster", "refresh", str(self.roster))
+        self.assertEqual(ref.returncode, 0, ref.stderr)
+        self.assertIn("rozi:codex-7", ref.stdout)
+        self.assertIn("working", ref.stdout)
+        self.assertIn("rq_123456", ref.stdout)
+
+        after = json.loads(self.roster.read_text(encoding="utf-8"))
+        self.assertEqual(after["workstreams"]["remote-ws"]["state"], "idle")
+
+    def test_cleanup_auto_unlocks_stale_lock_and_closes_pane(self):
+        self.run_cli(
+            "spawn",
+            "--workstream",
+            "parser",
+            "--branch",
+            "feat-a",
+            "--roster",
+            str(self.roster),
+            "--",
+            "codex",
+        )
+        proc = self.run_cli(
+            "cleanup",
+            "--roster",
+            str(self.roster),
+            "--workstream",
+            "parser",
+            "--close-pane",
+            mode="stale-lock",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertTrue(data["unlocked"])
+        self.assertTrue(data["removed"])
+        calls = self.calls()
+        self.assertTrue(any("unlock" in call for call in calls))
+        self.assertTrue(any("pane" in call and "close" in call for call in calls))
+        self.assertTrue(any("remove" in call and "--delete-branch" in call for call in calls))
+
+        roster = json.loads(self.roster.read_text(encoding="utf-8"))
+        self.assertEqual(roster["workstreams"]["parser"]["status"], "cleaned")
+
+    def test_cleanup_refuses_live_lock_without_flag(self):
+        proc = self.run_cli("cleanup", "feat-a", mode="live-lock")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("live lock", proc.stderr)
+        self.assertFalse(any("unlock" in call for call in self.calls()))
+
+    def test_remote_without_session_is_rejected_for_spawn(self):
+        proc = self.run_cli(
+            "spawn",
+            "--workstream",
+            "api",
+            "--branch",
+            "feat-a",
+            "--remote",
+            "workbox",
+            "--",
+            "codex",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("--remote requires --session", proc.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
