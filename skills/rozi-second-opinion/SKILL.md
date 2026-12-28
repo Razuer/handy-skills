@@ -18,12 +18,13 @@ if the other agent needs to edit files in parallel. Command syntax is in the `ro
 - **Existing agent:** inspect `rozi --here agents list --format json` (or `rozi agents list --all
   --format json` across sessions/hosts). Prompt an agent the user is already running **only** when
   the user explicitly asked to reuse it.
-- **Fresh transient reviewer (default):** spawn in the current checkout with `--here` (add
-  `--workspace <N>` to keep it out of the user's current view), wait for startup, and record its
-  **handle**:
+- **Fresh transient reviewer (default):** spawn in the current checkout beside your own pane with
+  `--here` and `--target "$ROZI_PANE"`, wait for startup, and record its **handle**. Without
+  `--target` the pane can open in whichever workspace the user is looking at. Use another
+  `--workspace <N>` (instead of `--target`) only when the user asks:
   ```bash
-  pane=$(rozi --here split --cwd /abs/repo --title Review --format json \
-    --argv codex -c sandbox_workspace_write.network_access=true | jq -r '.data.id')
+  pane=$(rozi --here split --target "$ROZI_PANE" --cwd /abs/repo --title Review \
+    --format json --argv codex -c sandbox_workspace_write.network_access=true | jq -r '.data.id')
   rozi --here agents wait --target "$pane" --until quiescent --timeout 30s
   handle=$(rozi --here agents get --target "$pane" --format json | jq -r '.data.handle')
   ```
