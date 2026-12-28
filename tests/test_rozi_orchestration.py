@@ -384,6 +384,9 @@ class OrchestrateScriptTests(unittest.TestCase):
         self.assertIn("--target", swap_call)
         self.assertEqual(swap_call[swap_call.index("--target") + 1], "7")
         self.assertEqual(swap_call[swap_call.index("--with") + 1], "1")
+        split_call = next(c for c in calls if "split" in c)
+        self.assertEqual(split_call[split_call.index("--target") + 1], "7")
+        self.assertNotIn("--workspace", split_call)
 
     def test_spawn_in_other_workspace_or_keep_layout_skips_master(self):
         proc = self.run_cli(

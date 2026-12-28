@@ -35,9 +35,12 @@ when something fails.
    tricky code and review; a cheaper one (such as Codex) for well-scoped implementation. Agents of
    one kind share one account's usage limit.
 6. Choose **where workers run**:
-   - **Panes in your session** (default): launch with `rozi --here split` (either in your current
-     workspace in **`master`** layout so you stay large on the left while workers stack in columns
-     on the right, or onto a dedicated `--workspace <N>`). Handles, pane marks (`Codex 2 →2 ←1`),
+   - **Panes beside yours, in your own workspace** (default): launch with
+     `rozi --here split --target "$ROZI_PANE"`, with that workspace in **`master`** layout so you stay
+     large on the left while workers stack in columns on the right. Your workspace is the one
+     holding your pane, not the one the user is looking at: without `--target`, `split` can open
+     workers there, among unrelated panes. Use another `--workspace <N>` only when the user asks.
+     Handles, pane marks (`Codex 2 →2 ←1`),
      hand-off light, and **Agent conversations** stay in one view.
    - **Other sessions or remote hosts**: target them with `--session <name>`,
      `--remote <host> --session <name>`, or `--peer <peer> --session <name>` (trusted peers /
@@ -87,28 +90,30 @@ directly:
 ```bash
 python3 scripts/orchestrate.py spawn \
   --workstream parser --branch feat/parser --base origin/main \
-  --workspace 2 --roster <orch-dir>/roster.json \
+  --roster <orch-dir>/roster.json \
   -- codex -c sandbox_workspace_write.network_access=true
 ```
 
 `spawn` creates the worktree (pass `--worktree <path>` to reuse one, `--exclude-unignored` to add
 an in-repo worktree dir to `.git/info/exclude`), switches your workspace to **`master`** and
-promotes your pane to master (`order: 0`) when spawning into your own workspace (pass
+promotes your pane to master (`order: 0`), since workers open beside your pane by default (pass
 `--keep-layout` to opt out, or `--workspace <N>` to put workers elsewhere), launches the CLI with
-`rozi --here split` (or `--session` / `--remote`), waits up to `--timeout` (`30s`) for `quiescent`,
+`rozi --here split --target <your pane>` (or `--session` / `--remote`), waits up to `--timeout` (`30s`) for `quiescent`,
 records `pane`, `handle`, `ref`, and `native_session` in `roster.json`, and returns JSON. On
 `agent-blocked` (exit 2), it also prints the captured screen so you can inspect a trust prompt
 immediately.
 
 When launching manually:
-- If opening workers **in your own workspace**, switch it to **`master`** first
+- Find your own workspace, the one listing your pane (`$ROZI_PANE`) in
+  `rozi --here layout get --format json`, and switch it to **`master`** first
   (`rozi --here layout set --workspace <N> master`) and, if your pane is not already the first
   tiled pane (`order: 0` in `rozi --here layout get --format json`), promote it with
   `rozi --here pane swap --target <your-pane> --with <first-pane>`. That keeps the orchestrator
   wide on the left while workers stack cleanly on the right instead of shrinking into tiny Dwindle
   splits.
 - **Launch** each local worker in its own pane, inside its worktree, with no shell in between:
-  `rozi --here split --cwd <worktree> --title <workstream> [--workspace <N>] --argv <cli> <args...>`.
+  `rozi --here split --target "$ROZI_PANE" --cwd <worktree> --title <workstream> --argv <cli> <args...>`.
+  Then check in `layout get` that the new pane is in your workspace before saying where it is.
   Always pass `--here` so splits target your verified session even if the user switched sessions in
   the UI; `--here` also recovers from a restarted UI, prefers the local layout controller, and
   relays splits to a remote controller over SSH. Never type the launch command into a shell pane

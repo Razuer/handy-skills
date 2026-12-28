@@ -135,8 +135,12 @@ def split_worker_pane(args: argparse.Namespace, worktree: str, argv: list[str]) 
     title = args.title or args.workstream
     if title:
         cmd.extend(["--title", title])
+    caller_pane = None if args.session or args.remote else parse_caller_pane_id()
     if args.workspace is not None:
         cmd.extend(["--workspace", str(args.workspace)])
+    elif caller_pane is not None:
+        # Without a target, rozi may use the workspace on screen instead of the caller's.
+        cmd.extend(["--target", str(caller_pane)])
     if args.direction:
         cmd.extend(["--direction", args.direction])
     if args.split_ratio is not None:
@@ -534,7 +538,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--worktree", help="Use an existing worktree path instead of creating one")
     sp.add_argument("--exclude-unignored", action="store_true", help="Run `rozi worktrees exclude` if unignored")
     sp.add_argument("--title", help="Pane title (defaults to --workstream)")
-    sp.add_argument("--workspace", type=int, help="Workspace number (1-9)")
+    sp.add_argument("--workspace", type=int, help="Workspace number (1-9); defaults to the caller's own")
     sp.add_argument("--direction", choices=["right", "down"], help="Split direction (Dwindle)")
     sp.add_argument("--split-ratio", type=float, help="Split ratio 0.2..0.8 (Dwindle)")
     sp.add_argument("--keep-layout", action="store_true", help="Do not switch the current workspace to master")
