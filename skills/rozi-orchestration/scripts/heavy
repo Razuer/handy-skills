@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Share this machine between agents.
+#   heavy build <command...>   builds and tests: may run beside other builds
+#   heavy bench <command...>   benchmarks: waits for everything heavy, then runs alone
+set -euo pipefail
+
+mode=${1:-}
+[[ $mode == build || $mode == bench ]] && (($# > 1)) || {
+  echo "usage: heavy build|bench <command...>" >&2
+  exit 64
+}
+shift
+
+# Already inside a heavy command: locking again would wait on ourselves forever.
+case "${HEAVY_MODE:-}:$mode" in
+  build:bench) echo "heavy: cannot start a bench inside a build" >&2; exit 64 ;;
+  build:* | bench:*) exec "$@" ;;
+esac
+export HEAVY_MODE=$mode
+
+# /tmp because sandboxed agents can write there. A waiting bench holds the gate, so new builds
+# queue behind it. `-o` keeps daemons such as sccache from inheriting a lock.
+gate=/tmp/agent-heavy-$UID.gate
+machine=/tmp/agent-heavy-$UID.lock
+
+if [[ $mode == build ]]; then
+  flock -n -s "$gate" true || echo "heavy: waiting for a benchmark to finish" >&2
+  flock -s "$gate" true
+  exec flock -o -s "$machine" "$@"
+fi
+flock -n -x "$machine" true || echo "heavy: waiting for other heavy work to finish" >&2
+exec flock -o -x "$gate" flock -o -x "$machine" "$@"

@@ -189,8 +189,16 @@ def find_caller_workspace(
     return None
 
 
-def ensure_master_layout(args: argparse.Namespace) -> None:
-    """When opening workers in the orchestrator's workspace, switch it to master and promote self."""
+def set_layout(prefix: list[str], workspace: int, layout: str) -> bool:
+    proc = run_rozi([*prefix, "layout", "set", "--workspace", str(workspace), layout, "--format", "json"])
+    if proc.returncode != 0:
+        detail = proc.stderr.strip() or proc.stdout.strip()
+        print(f"warning: could not set workspace {workspace} to {layout}: {detail}", file=sys.stderr)
+    return proc.returncode == 0
+
+
+def ensure_layout(args: argparse.Namespace) -> None:
+    """Use master with self promoted in the caller's workspace, grid in an empty other one."""
     if args.keep_layout or args.session or args.remote:
         return
     if args.direction or args.split_ratio is not None:
@@ -205,22 +213,23 @@ def ensure_master_layout(args: argparse.Namespace) -> None:
     if proc.returncode != 0 or not payload or not payload.get("ok"):
         return
 
-    found = find_caller_workspace(payload.get("data", {}), caller_pane)
+    data = payload.get("data", {})
+    found = find_caller_workspace(data, caller_pane)
     if found is None:
         return
     ws, self_pane = found
     ws_index = ws.get("index")
+    if args.workspace is not None and args.workspace != ws_index:
+        # Panes already there are the user's or earlier workers: leave their layout alone.
+        # A session with no UI attached leaves empty workspaces out of the list.
+        other = next((w for w in data.get("workspaces", []) if w.get("index") == args.workspace), {})
+        if not other.get("panes") and other.get("layout") != "grid":
+            set_layout(prefix, args.workspace, "grid")
+        return
     if ws_index is None or self_pane.get("floating"):
         return
-    if args.workspace is not None and args.workspace != ws_index:
+    if ws.get("layout") != "master" and not set_layout(prefix, ws_index, "master"):
         return
-
-    if ws.get("layout") != "master":
-        lproc = run_rozi([*prefix, "layout", "set", "--workspace", str(ws_index), "master", "--format", "json"])
-        if lproc.returncode != 0:
-            detail = lproc.stderr.strip() or lproc.stdout.strip()
-            print(f"warning: could not set workspace {ws_index} to master: {detail}", file=sys.stderr)
-            return
 
     tiled = [p for p in ws.get("panes", []) if not p.get("floating") and p.get("order") is not None]
     first = min(tiled, key=lambda p: p["order"], default=None)
@@ -242,7 +251,7 @@ def cmd_spawn(args: argparse.Namespace) -> int:
 
     try:
         worktree, branch, unignored = resolve_worktree(args)
-        ensure_master_layout(args)
+        ensure_layout(args)
         pane_id = split_worker_pane(args, worktree, argv)
     except (ValueError, RuntimeError) as exc:
         return fail(str(exc))
@@ -541,7 +550,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--workspace", type=int, help="Workspace number (1-9); defaults to the caller's own")
     sp.add_argument("--direction", choices=["right", "down"], help="Split direction (Dwindle)")
     sp.add_argument("--split-ratio", type=float, help="Split ratio 0.2..0.8 (Dwindle)")
-    sp.add_argument("--keep-layout", action="store_true", help="Do not switch the current workspace to master")
+    sp.add_argument("--keep-layout", action="store_true", help="Do not switch the workspace to master or grid")
     sp.add_argument("--timeout", default="30s", help="Startup wait timeout (default: 30s)")
     sp.add_argument("--no-wait", action="store_true", help="Skip waiting for quiescent startup")
     sp.add_argument("--handoff", help="Expected hand-off file path to record in the roster")

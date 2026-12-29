@@ -8,11 +8,13 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/rozi-orchestration/scripts/orchestrate.py"
+HEAVY = SCRIPT.with_name("heavy")
 
 
 FAKE_ROZI = """#!/usr/bin/env python3
@@ -75,7 +77,13 @@ if "layout" in args:
                             {"id": 1, "order": 0, "floating": False},
                             {"id": 7, "order": 1, "floating": False},
                         ],
-                    }
+                    },
+                    {"index": 2, "layout": "dwindle", "panes": []},
+                    {
+                        "index": 3,
+                        "layout": "dwindle",
+                        "panes": [{"id": 9, "order": 0, "floating": False}],
+                    },
                 ]
             },
         }))
@@ -388,39 +396,70 @@ class OrchestrateScriptTests(unittest.TestCase):
         self.assertEqual(split_call[split_call.index("--target") + 1], "7")
         self.assertNotIn("--workspace", split_call)
 
-    def test_spawn_in_other_workspace_or_keep_layout_skips_master(self):
+    def spawn_layouts(self, *flags: str) -> list[list[str]]:
+        self.log_path.unlink(missing_ok=True)
         proc = self.run_cli(
-            "spawn",
-            "--workstream",
-            "worker-b",
-            "--branch",
-            "feat-a",
-            "--workspace",
-            "2",
-            "--no-wait",
-            "--",
-            "codex",
+            "spawn", "--workstream", "w", "--branch", "feat-a", *flags, "--no-wait", "--", "codex",
             rozi_pane="7",
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertFalse(any("layout" in c and "set" in c for c in self.calls()))
         self.assertFalse(any("swap" in c for c in self.calls()))
+        return [c for c in self.calls() if "layout" in c and "set" in c]
 
-        self.log_path.unlink()
-        proc2 = self.run_cli(
-            "spawn",
-            "--workstream",
-            "worker-c",
-            "--branch",
-            "feat-a",
-            "--keep-layout",
-            "--no-wait",
-            "--",
-            "codex",
-            rozi_pane="7",
+    def test_spawn_in_empty_workspace_uses_grid(self):
+        for workspace in ("2", "4"):  # listed as empty, and not listed at all
+            calls = self.spawn_layouts("--workspace", workspace)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0][calls[0].index("--workspace") + 1 :][:2], [workspace, "grid"])
+
+    def test_spawn_leaves_occupied_workspace_and_kept_layout_alone(self):
+        self.assertEqual(self.spawn_layouts("--workspace", "3"), [])
+        self.assertEqual(self.spawn_layouts("--keep-layout"), [])
+
+
+class HeavyScriptTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        # Private lock files, so a real benchmark on this machine cannot stall the tests.
+        self.script = Path(tmp.name) / "heavy"
+        self.script.write_text(HEAVY.read_text(encoding="utf-8").replace("/tmp/", f"{tmp.name}/"))
+        self.script.chmod(0o755)
+        self.log = Path(tmp.name) / "log"
+        self.env = {k: v for k, v in os.environ.items() if k != "HEAVY_MODE"}
+
+    def start(self, mode: str, name: str, seconds: float) -> subprocess.Popen:
+        body = f"echo +{name} >> {self.log}; sleep {seconds}; echo -{name} >> {self.log}"
+        return subprocess.Popen(
+            [str(self.script), mode, "sh", "-c", body], env=self.env, stderr=subprocess.DEVNULL
         )
-        self.assertEqual(proc2.returncode, 0, proc2.stderr)
-        self.assertFalse(any("layout" in c for c in self.calls()))
+
+    def order(self, *jobs: tuple[str, str, float]) -> list[str]:
+        procs = []
+        for job in jobs:
+            procs.append(self.start(*job))
+            time.sleep(0.3)
+        for proc in procs:
+            self.assertEqual(proc.wait(timeout=20), 0)
+        return self.log.read_text(encoding="utf-8").split()
+
+    def test_builds_overlap(self):
+        self.assertEqual(self.order(("build", "a", 1), ("build", "b", 1)), ["+a", "+b", "-a", "-b"])
+
+    def test_bench_runs_alone_and_ahead_of_later_builds(self):
+        jobs = (("build", "a", 1.2), ("bench", "b", 0.5), ("build", "c", 0.1))
+        self.assertEqual(self.order(*jobs), ["+a", "-a", "+b", "-b", "+c", "-c"])
+
+    def test_nested_and_exit_status(self):
+        def run(*args: str) -> int:
+            return subprocess.run(
+                [str(self.script), *args], env=self.env, stderr=subprocess.DEVNULL, timeout=10
+            ).returncode
+
+        heavy = str(self.script)
+        self.assertEqual(run("bench", heavy, "build", "sh", "-c", "exit 7"), 7)
+        self.assertEqual(run("build", heavy, "bench", "true"), 64)
+        self.assertEqual(run("nonsense", "true"), 64)
 
 
 if __name__ == "__main__":
