@@ -41,11 +41,20 @@ Ship diffs, logs, or screenshots with `--attach` (or pipe long context with `--s
 64 KiB) so the prompt stays concise and works across `--remote`/`--peer` too:
 
 ```bash
-git diff > /tmp/review.diff
+diff=$(mktemp --suffix .diff) && git diff > "$diff"   # add the base branch to include its commits
 rozi --here agents ask --target "$handle" --wait --require-reply --timeout 15m --format text \
-  --attach /tmp/review.diff -- \
-  'Read-only review: do not edit files or git state. Inspect the attached diff for bugs, edge cases, and regressions, and reply with concrete file:line findings.'
+  --attach "$diff" --stdin <<'EOT'
+Read-only review of the attached diff: don't edit files or git state.
+Goal: <what the change should do and why>
+Report only problems that would really hurt: the goal isn't met, wrong behaviour in normal use,
+regressions, data loss, security holes. Skip style, "could also" ideas and edge cases that won't
+happen in real life. Finding nothing is a good result.
+For each problem, worst first: file:line, what goes wrong and when, your proof, the smallest fix.
+EOT
 ```
+
+For a plan, log or bug hunt, keep the same shape and change what you ask for. Check each finding
+against the code before acting on it, and don't ask for a second round just to be sure.
 
 - Run `ask --wait` as a background command so you can keep working or end your turn cleanly.
 - If the reviewer asks a question (exit 4), read with `agents request <id>`, answer with
