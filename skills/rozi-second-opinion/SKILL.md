@@ -18,17 +18,21 @@ if the other agent needs to edit files in parallel. Command syntax is in the `ro
 - **Existing agent:** inspect `rozi --here agents list --format json` (or `rozi agents list --all
   --format json` across sessions/hosts). Prompt an agent the user is already running **only** when
   the user explicitly asked to reuse it.
-- **Fresh transient reviewer (default):** spawn in the current checkout beside your own pane with
-  `--here` and `--target "$ROZI_PANE"`, wait for startup, and record its **handle**. Without
-  `--target` the pane can open in whichever workspace the user is looking at. Use another
-  `--workspace <N>` (instead of `--target`) only when the user asks:
+- **Fresh transient reviewer (default):** run `rozi --here agents available --format json`.
+  Honor the user's requested agent and model. Otherwise prefer their configured reviewer. Ask if
+  the choice is ambiguous. Set `$reviewer` to the exact `id` from `data.agents` (including
+  `custom:` when present). Let rozi apply the configured arguments without evaluating a command.
+- Open it beside your pane with `--target "$ROZI_PANE"` so it stays in your workspace. Use
+  `--workspace <N>` instead only when asked. Wait for startup and record its **handle**.
   ```bash
-  pane=$(rozi --here split --target "$ROZI_PANE" --cwd /abs/repo --title Review \
-    --format json --argv codex -c sandbox_workspace_write.network_access=true | jq -r '.data.id')
-  rozi --here agents wait --target "$pane" --until quiescent --timeout 30s
-  handle=$(rozi --here agents get --target "$pane" --format json | jq -r '.data.handle')
+  pane=$(rozi --here agents launch "$reviewer" --target "$ROZI_PANE" --cwd /abs/repo \
+    --title Review --format json | jq -er '.data.id') &&
+  rozi --here agents wait --target "$pane" --until quiescent --timeout 30s &&
+  handle=$(rozi --here agents get --target "$pane" --format json | jq -er '.data.handle')
   ```
-- Startup flags so `rozi agents reply` does not block:
+- For an explicit command or an older endpoint without `agent-launch`, use `rozi --here split`
+  with the same placement flags and `--argv <cli> <args...>`. If the requested launcher fails, ask
+  before switching. Only use the following reply permissions when the user allows them.
   - **Codex:** `-c sandbox_workspace_write.network_access=true` (never `C-c` twice).
   - **Claude Code:** `Bash(rozi agents:*)` allowed.
   - **Antigravity (`agy`):** `--mode auto` (and instruct: no sub-agents).

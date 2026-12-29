@@ -131,7 +131,8 @@ def resolve_worktree(args: argparse.Namespace) -> tuple[str, str | None, str | N
 
 
 def split_worker_pane(args: argparse.Namespace, worktree: str, argv: list[str]) -> int:
-    cmd = [*endpoint_prefix(args), "split", "--cwd", worktree, "--format", "json"]
+    action = ["agents", "launch", args.launcher] if args.launcher else ["split"]
+    cmd = [*endpoint_prefix(args), *action, "--cwd", worktree, "--format", "json"]
     title = args.title or args.workstream
     if title:
         cmd.extend(["--title", title])
@@ -145,12 +146,13 @@ def split_worker_pane(args: argparse.Namespace, worktree: str, argv: list[str]) 
         cmd.extend(["--direction", args.direction])
     if args.split_ratio is not None:
         cmd.extend(["--split-ratio", str(args.split_ratio)])
-    cmd.extend(["--argv", *argv])
+    if argv:
+        cmd.extend(["--argv", *argv])
     proc = run_rozi(cmd)
     payload = parse_json_output(proc)
     if proc.returncode != 0 or not payload or not payload.get("ok"):
         detail = (payload or {}).get("error") or proc.stderr.strip() or proc.stdout.strip()
-        raise RuntimeError(f"split failed: {detail}")
+        raise RuntimeError(f"{' '.join(action)} failed: {detail}")
     return int(payload["data"]["id"])
 
 
@@ -246,8 +248,10 @@ def cmd_spawn(args: argparse.Namespace) -> int:
     argv = list(args.argv)
     if argv and argv[0] == "--":
         argv = argv[1:]
-    if not argv:
-        return fail("spawn requires worker command after `--` (for example: `-- claude`)")
+    if args.launcher is not None and not args.launcher.strip():
+        return fail("--launcher requires a nonempty ID")
+    if bool(args.launcher) == bool(argv):
+        return fail("spawn requires either --launcher ID or a worker command after `--`, never both")
 
     try:
         worktree, branch, unignored = resolve_worktree(args)
@@ -555,7 +559,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--no-wait", action="store_true", help="Skip waiting for quiescent startup")
     sp.add_argument("--handoff", help="Expected hand-off file path to record in the roster")
     sp.add_argument("--roster", type=Path, help="Path to roster.json to update")
-    sp.add_argument("argv", nargs=argparse.REMAINDER, help="Worker CLI command after `--`")
+    sp.add_argument("--launcher", metavar="ID", help="Launch an ID from rozi agents available")
+    sp.add_argument("argv", nargs=argparse.REMAINDER, help="Worker CLI command after `--` instead of --launcher")
     sp.set_defaults(func=cmd_spawn)
 
     cl = sub.add_parser("cleanup", help="Unlock stale locks and remove a merged worktree")

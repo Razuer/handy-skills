@@ -111,6 +111,12 @@ if "capture-pane" in args:
 if "agents" in args:
     idx = args.index("agents")
     sub = args[idx + 1]
+    if sub == "launch":
+        if mode == "unavailable":
+            print(json.dumps({"ok": False, "error": "launcher unavailable"}))
+            raise SystemExit(1)
+        print(json.dumps({"ok": True, "data": {"id": 42, "accepted": True, "pty_ready": True}}))
+        raise SystemExit(0)
     if sub == "wait":
         if mode == "blocked":
             print(json.dumps({"ok": False, "code": "agent-blocked", "error": "trust prompt"}))
@@ -220,6 +226,43 @@ class OrchestrateScriptTests(unittest.TestCase):
         self.assertIn("--here", calls[1])
         self.assertIn("split", calls[1])
         self.assertIn("--workspace", calls[1])
+
+    def test_spawn_uses_launcher_id_verbatim_and_waits_in_the_same_session(self):
+        endpoint = ["--runtime-dir", "/tmp/lab", "--remote", "workbox", "--session", "dev"]
+        proc = self.run_cli(
+            "spawn", *endpoint, "--workstream", "review", "--worktree", "/tmp/my repo",
+            "--workspace", "2", "--launcher", "custom:Deep review", rozi_pane="7",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(json.loads(proc.stdout)["handle"], "codex-7")
+        launch, wait, get = self.calls()
+        self.assertEqual(launch, [
+            *endpoint, "agents", "launch", "custom:Deep review", "--cwd", "/tmp/my repo",
+            "--format", "json", "--title", "review", "--workspace", "2",
+        ])
+        self.assertEqual(wait[:10], [*endpoint, "agents", "wait", "--target", "42"])
+        self.assertEqual(get[:10], [*endpoint, "agents", "get", "--target", "42"])
+
+    def test_spawn_launcher_failure_never_falls_back_to_split(self):
+        proc = self.run_cli(
+            "spawn", "--workstream", "ui", "--branch", "feat-a", "--launcher", "claude",
+            "--direction", "down", "--split-ratio", "0.3", rozi_pane="7", mode="unavailable",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("launcher unavailable", proc.stderr)
+        _, launch = self.calls()
+        self.assertEqual(launch, [
+            "--here", "agents", "launch", "claude", "--cwd", "/tmp/wt/feat-a", "--format", "json",
+            "--title", "ui", "--target", "7", "--direction", "down", "--split-ratio", "0.3",
+        ])
+
+    def test_spawn_requires_one_launch_method_before_creating_a_worktree(self):
+        for flags in ([], ["--launcher", " "], ["--launcher", "codex", "--", "claude"]):
+            with self.subTest(flags=flags):
+                proc = self.run_cli("spawn", "--workstream", "ui", "--branch", "feat-a", *flags)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("--launcher", proc.stderr)
+                self.assertEqual(self.calls(), [])
 
     def test_spawn_blocked_returns_screen_and_exit_2(self):
         proc = self.run_cli(
