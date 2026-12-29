@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# phone COMMAND: looks at and touches an Android app. Things are named by the start of their text or description,
+# or by all of it with a leading =. [N] takes the Nth of several.
+#   install FILE.apk   installs or updates it
+#   open               opens APP
+#   texts              lists what is on the screen, with bounds
+#   at NAME [N]        prints the middle of something as X Y
+#   tap NAME [N]       touches it
+#   hold NAME [N]      holds it
+#   type TEXT          types into what has the focus, ASCII only
+#   shot FILE.png      a picture of the screen
+#   sheet FILE.png A.png B.png…    several of them side by side (ImageMagick)
+#   film FILE.png COMMAND…         records 4 seconds while a phone COMMAND runs, as a sheet of the frames that differ (ffmpeg)
+#   frames [SECONDS]   counts the frames APP draws while nobody touches it. A page on which nothing moves draws none
+#   feel COMMAND…      runs a phone COMMAND and prints what APP vibrated for it, also on an emulator
+#   adb ARGS…          anything else, on the same device
+# APP is the application id. PHONE is the serial from `adb devices`, by default the only emulator there is.
+# A real phone also needs PHONE_REAL=1, because it is in use by a person.
+set -euo pipefail
+adb=$(command -v adb || echo "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb")
+
+usage() { sed -n '2,/^set/{/^#/s/^# \{0,1\}//p}' "$0" >&2; exit 2; }
+fail() { echo "phone: $*" >&2; exit 1; }
+app() { [ -n "${APP:-}" ] || fail "set APP to the application id"; echo "$APP"; }
+
+choose() {
+    local serial=${PHONE:-}
+    if [ -z "$serial" ]; then
+        local found
+        found=$("$adb" devices | awk '$1 ~ /^emulator-/ && $2 == "device" {print $1}')
+        [ "$(wc -w <<<"$found")" = 1 ] || fail "found ${found:-no emulator}. Set PHONE to one serial"
+        serial=$found
+    fi
+    [[ $serial == emulator-* || ${PHONE_REAL:-} == 1 ]] || fail "$serial is a real phone. Set PHONE_REAL=1 if its owner agreed"
+    echo "$serial"
+}
+
+# A screen that moves all the time gives none.
+dump() { "${on[@]}" shell "rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml"; }
+
+find_in() {
+    python3 -Ic '
+import html, re, sys
+want, nth = (sys.argv + ["1"])[1:3] if len(sys.argv) > 1 else (None, 0)
+for node in re.findall(r"<node[^>]*>", sys.stdin.read()):
+    get = lambda key: html.unescape(re.search(rf" {key}=\"([^\"]*)\"", node)[1])
+    text, bounds = get("text") or get("content-desc"), get("bounds")
+    if want is None:
+        if text: print(text[:200], bounds)
+    elif text == want[1:] if want[0] == "=" else text.startswith(want):
+        nth = int(nth) - 1
+        if not nth:
+            a, b, c, d = map(int, re.findall(r"\d+", bounds))
+            print((a + c) // 2, (b + d) // 2)
+            break
+else:
+    if want is not None: sys.exit(f"phone: nothing on the screen is called {want!r}")
+' "$@"
+}
+
+at() { dump | find_in "$1" "${2:-1}"; }
+drawn() { "${on[@]}" shell dumpsys gfxinfo "$1" | awk '/Total frames rendered/ {print $4; exit}'; }
+
+felt() { "${on[@]}" shell dumpsys vibrator_manager | tr -d '\r' | { grep -F "| $1 (uid" || true; } | sed 's/^ *//' | sort -u; }
+
+film() {
+    local out=$1 width height
+    shift
+    clip=$(mktemp --suffix .mp4) # the trap runs after this function
+    trap 'rm -f "$clip"' EXIT
+    # Half the size, in even numbers as encoders want them. An override comes after the physical size.
+    IFS=x read -r width height < <("${on[@]}" shell wm size | tr -d '\r' | awk '{size = $NF} END {print size}')
+    "${on[@]}" shell screenrecord --time-limit 4 --bit-rate 16000000 --size "$((width / 4 * 2))x$((height / 4 * 2))" /sdcard/r.mp4 &
+    sleep 1.3
+    PHONE=$serial "$0" "$@"
+    wait
+    "${on[@]}" pull /sdcard/r.mp4 "$clip" >/dev/null
+    ffmpeg -v error -y -i "$clip" -vf "select='gt(scene,0.0004)',scale=200:-1,tile=12x2" -fps_mode vfr -frames:v 1 "$out"
+}
+
+command=${1:-}
+case "$command" in
+    install | open | texts | at | tap | hold | type | shot | film | frames | feel | adb) serial=$(choose); on=("$adb" -s "$serial") ;;
+    sheet) ;;
+    *) usage ;;
+esac
+shift
+case "$command" in
+    texts | open | frames | adb) ;;
+    *) [ $# -gt 0 ] || usage ;;
+esac
+case "$command" in
+    install) "${on[@]}" install -r "$1" ;;
+    open)
+        "${on[@]}" shell cmd statusbar collapse
+        start=$("${on[@]}" shell cmd package resolve-activity --brief "$(app)" | tr -d '\r' | tail -1)
+        [[ $start == */* ]] || fail "$APP has nothing to open. Is it installed?"
+        "${on[@]}" shell am start -n "'$start'" >/dev/null
+        ;;
+    texts) dump | find_in ;;
+    at) at "$@" ;;
+    tap) spot=$(at "$@"); "${on[@]}" shell input tap $spot ;;
+    hold) spot=$(at "$@"); "${on[@]}" shell input swipe $spot $spot 700 ;;
+    type) text=${1// /%s}; "${on[@]}" shell "input text '${text//\'/\'\\\'\'}'" ;;
+    shot) "${on[@]}" exec-out screencap -p >"$1" ;;
+    sheet) out=$1; shift; magick "$@" -resize 30% +append "$out" ;;
+    film) film "$@" ;;
+    frames)
+        id=$(app); before=$(drawn "$id")
+        [ -n "$before" ] || fail "$id does not run"
+        sleep "${1:-10}"
+        echo "$(($(drawn "$id") - before)) frames in ${1:-10} seconds"
+        ;;
+    feel)
+        id=$(app); before=$(felt "$id")
+        PHONE=$serial "$0" "$@"
+        sleep 1
+        new=$(comm -13 <(echo "$before") <(felt "$id"))
+        [ -n "$new" ] || { echo "nothing was felt"; exit 0; }
+        sed -E 's/^[^|]*\| *[^|]*\| *([a-z_]+) *\|.*usage: ([A-Z_]+).*played: ([^|]*).*/\1, \2: \3/' <<<"$new"
+        ;;
+    adb) "${on[@]}" "$@" ;;
+esac
