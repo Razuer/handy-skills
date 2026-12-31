@@ -28,9 +28,17 @@ use their absolute path.
 
 ## 2. Start
 
+Before starting a worker or reviewer, run `rozi --here agents available --format json`. For
+another host or session, use the same `--remote <host> --session <name>` or `--session <name>`
+for discovery and spawn. Follow the user's explicit agent and model request. Otherwise prefer
+a clearly configured choice for the job. Ask when the intended launcher is ambiguous.
+
+Pass the exact `id` from `data.agents` as `$launcher`, including any `custom:` prefix. The
+session host supplies the saved arguments. Never evaluate the listed command yourself.
+
 ```bash
 scripts/orchestrate.py spawn --workstream parser --branch feat/parser --base origin/main \
-  --cwd <repo> --roster ~/.local/state/orchestration/<task>.json -- codex
+  --cwd <repo> --roster ~/.local/state/orchestration/<task>.json --launcher "$launcher"
 ```
 
 This creates the worktree, opens the agent beside you in your session, switches your workspace to
@@ -38,8 +46,11 @@ This creates the worktree, opens the agent beside you in your session, switches 
 again after your context is compacted. Run `git fetch` first.
 
 - Too many panes for one workspace: add `--workspace <N>` with an empty one. It gets `grid`.
-- Start `claude` with `Bash(rozi agents:*)` allowed, `agy` with `--mode auto`, and a sandboxed
-  `codex` with `-c sandbox_workspace_write.network_access=true`, or they can't reply to you.
+- For an explicit command or an older endpoint without `agent-launch`, replace `--launcher "$launcher"`
+  with `-- <cli> <args...>`. If the requested launcher fails, ask before switching.
+- Keep permissions within the user's authorization. For replies, Claude may need
+  `Bash(rozi agents:*)`, agy `--mode auto`, and sandboxed Codex
+  `-c sandbox_workspace_write.network_access=true`. Never add these automatically.
 - Exit 2 means a startup prompt. Accept folder trust for your own worktree; leave hooks, plugins,
   MCP servers and sign-ins to the user.
 
@@ -73,9 +84,9 @@ one's threads (`-j`), and run only the tests that matter until the final check.
 
 ## 4. Review once, then open the PR
 
-When a branch is finished and its checks pass, start one **fresh** agent as reviewer, preferably a
-different model from the author. One per PR; PRs that depend on each other share one. Start it with
-`spawn --workstream review-parser --worktree <path>` and send:
+When a branch is finished and its checks pass, start one **fresh** agent as reviewer. Prefer the
+user's configured reviewer, then a different model from the author. Dependent PRs share one review.
+Use `spawn --workstream review-parser --worktree <path> --launcher "$reviewer"` and send:
 
 ```text
 Review <branch> against <base> in <worktree>. Read only: don't edit, commit or push.
