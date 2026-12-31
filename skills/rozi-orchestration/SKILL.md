@@ -1,13 +1,14 @@
 ---
 name: rozi-orchestration
 description: >-
-  Run a job with several agents at once: your own sub-agents plus `codex`, `claude` and `agy` in
-  `rozi` panes, each in its own Git worktree, sharing the hardware, with one fresh review before
-  each PR. Use when the user asks to orchestrate, delegate or parallelize implementation work. Not
-  for a read-only opinion (`rozi-second-opinion`) or one quick ask (`rozi`).
+  Orchestrator only: split a job across several coding agents and take it to PRs. Load only when the
+  user directly asks you to orchestrate, delegate or parallelize work. Never load it as a worker,
+  reviewer or sub-agent, even if your brief mentions orchestration.
 ---
 
 # Orchestrating agents
+
+If another agent gave you your task, you are a worker: stop reading and just follow your brief.
 
 You plan, delegate, judge the results and open the PRs. Agents do the building. Command details
 and error handling are in the `rozi` skill. Helper scripts are in `scripts/` next to this file;
@@ -62,11 +63,31 @@ rozi --here agents ask --target <handle> --wait --require-reply --timeout 30m --
 
 A brief says: the goal and why, the worktree path, which files are theirs and what others are
 changing, the agreed contracts, what "done" means (checks pass, docs updated, work committed), the
-hardware rule below, and "don't push or open a PR; reply with what changed, what you checked and
-what you're unsure about".
+hardware rule below, and "you are a worker, so don't load `rozi-orchestration`; don't push or open a
+PR; reply with what changed, what you checked and what you're unsure about".
+
+Agents love writing more code than the job needs, so challenge that before they start. Put this in
+every brief: "Make the smallest change that fully solves this. Reuse what is there, and add no
+helpers, options or abstractions nobody asked for." For anything bigger than a small fix, have the
+agent first reply with its plan and a rough line count, and cut the plan down before it writes code.
 
 If the wait times out, `rozi --here agents await <request id>`; never ask twice. Exit 4 means the
 agent has a question for you: answer it, then await again.
+
+**While they work**, do your own part and don't check on them. The background waits will tell you.
+
+- If a shared contract or file owner changes, tell every affected agent at once with
+  `rozi --here agents ask --now --no-reply --target <handle> -- <text>`. If one can't take messages
+  mid-turn (`follow_ups` in `agents list --format json`), leave out `--now`.
+- Send questions that can wait without `--now`.
+- Workers may ask each other for facts. Anything that changes a contract goes through you. Say so in
+  the brief, with the other workers' handles.
+- `agents cancel` doesn't stop an agent that has already started. Tell it to stop too.
+
+**Hunting for performance?** Set the bar very high, because agents dig much deeper when they believe
+the win exists: "Someone looked at this and found a 10x win hiding in it. Find it. Measure before and
+after: no number, no win." If they stop at small wins, say it wasn't one of those and to keep
+looking. Stop when new rounds bring nothing measurable.
 
 ## 3. Share the hardware
 
@@ -84,7 +105,11 @@ one's threads (`-j`), and run only the tests that matter until the final check.
 
 ## 4. Review once, then open the PR
 
-When a branch is finished and its checks pass, start one **fresh** agent as reviewer. Prefer the
+When a branch is finished, compare its size (`git diff --stat <base>...`) with the job. If it looks
+like too much, ask the author what can be deleted while everything still works, and have them cut it.
+Keep needed tests and error handling, and don't squeeze lines just to lower the count.
+
+Once its checks pass, start one **fresh** agent as reviewer. Prefer the
 user's configured reviewer, then a different model from the author. Dependent PRs share one review.
 Use `spawn --workstream review-parser --worktree <path> --launcher "$reviewer"` and send:
 
@@ -108,8 +133,9 @@ For each problem, worst first:
 End with "ready" or "fix first", and anything you could not check.
 ```
 
-Send the findings to the branch's author. They confirm each one against the code, fix the real
-ones, say why they rejected the rest, and rerun the checks. **Don't start another review round**:
+Fix tiny findings yourself once you have confirmed them, and rerun the checks they affect. Send the
+rest to the branch's author. They confirm each one against the code, fix the real ones, say why they
+rejected the rest, and rerun the checks. **Don't start another review round**:
 look over the fix diff yourself, then push and open the PR (text with `write-like-me`). Base a
 dependent PR on the branch it needs. Never merge unless the user asks.
 
